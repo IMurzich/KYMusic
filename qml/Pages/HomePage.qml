@@ -128,6 +128,7 @@ Item {
         id: content
 
         width: parent.width
+        topPadding: (typeof window !== "undefined" && window.isMobileMode) ? 16 : 0
         spacing: 26
 
         // ---- Приветствие ----
