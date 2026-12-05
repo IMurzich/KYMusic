@@ -41,31 +41,16 @@ QQC2.Page {
 
     function buildModel() {
         let items = []
-        let catItems = []
-        catItems.push({ title: qsTr("Главная"), section: "home", iconName: "go-home" })
-        if (uiSettings.showSearch) catItems.push({ title: qsTr("Поиск"), section: "search", iconName: "edit-find" })
-        if (uiSettings.showWave) catItems.push({ title: qsTr("Моя волна"), section: "wave", iconName: "network-wireless" })
-        if (uiSettings.showReleases) catItems.push({ title: qsTr("Новые релизы"), section: "releases", iconName: "view-media-recent" })
-        if (uiSettings.showGenres) catItems.push({ title: qsTr("Жанры"), section: "genres", iconName: "view-media-genre" })
-        if (uiSettings.showStations) catItems.push({ title: qsTr("Станции"), section: "stations", iconName: "radio" })
-        if (uiSettings.showPodcasts) catItems.push({ title: qsTr("Подкасты"), section: "podcasts", iconName: "podcast-amarok" })
-
-        if (catItems.length > 0) {
-            if (!root.compactMode) items.push({ sectionHeader: qsTr("Каталог") })
-            items = items.concat(catItems)
-        }
-
-        let mediaItems = []
-        if (uiSettings.showPlaylists) mediaItems.push({ title: qsTr("Плейлисты"), section: "playlists", iconName: "view-media-playlist" })
-        if (uiSettings.showSport) mediaItems.push({ title: qsTr("Спорт"), section: "sport", iconName: "chronometer" })
-        if (uiSettings.showLiked) mediaItems.push({ title: qsTr("Мне нравится"), section: "liked", iconName: "starred-symbolic" })
-        if (uiSettings.showStats) mediaItems.push({ title: qsTr("Статистика"), section: "stats", iconName: "view-statistics" })
-
-        if (mediaItems.length > 0) {
-            if (!root.compactMode) items.push({ sectionHeader: qsTr("Медиатека") })
-            items = items.concat(mediaItems)
-        }
-
+        items.push({ title: qsTr("Главная"), section: "home", iconName: "go-home" })
+        if (uiSettings.showSearch) items.push({ title: qsTr("Поиск"), section: "search", iconName: "edit-find" })
+        if (uiSettings.showWave) items.push({ title: qsTr("Моя волна"), section: "wave", iconName: "network-wireless" })
+        items.push({ title: qsTr("Медиатека"), section: "library", iconName: "folder-music-symbolic" })
+        if (uiSettings.showPlaylists) items.push({ title: qsTr("Плейлисты"), section: "playlists", iconName: "view-media-playlist" })
+        if (uiSettings.showReleases) items.push({ title: qsTr("Новые релизы"), section: "releases", iconName: "view-media-recent" })
+        if (uiSettings.showGenres) items.push({ title: qsTr("Жанры"), section: "genres", iconName: "view-media-genre" })
+        if (uiSettings.showStations) items.push({ title: qsTr("Станции"), section: "stations", iconName: "radio" })
+        if (uiSettings.showPodcasts) items.push({ title: qsTr("Подкасты"), section: "podcasts", iconName: "podcast-amarok" })
+        if (uiSettings.showSport) items.push({ title: qsTr("Спорт"), section: "sport", iconName: "chronometer" })
         return items
     }
 
