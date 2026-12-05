@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls as QQC2
+import QtQuick.Dialogs
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import YaMusic 1.0
@@ -13,7 +14,6 @@ Item {
     signal likedRequested()
     signal playlistsRequested()
 
-    readonly property bool fillHeight: true
     readonly property bool isMobile:
         (typeof window !== "undefined" && window.isMobileMode) || width < 680
 
@@ -22,39 +22,35 @@ Item {
     readonly property int effectiveCardHeight:
         isMobile ? Math.round(effectiveCardWidth + 56) : 210
 
-    property int collectionTab: 0 // 0 = Вы собрали, 1 = Вам понравилось
+    property int collectionTab: 0 // 0 = Вы собрали, 1 = Вам понравилось, 2 = Офлайн, 3 = Локальные
 
-    width: parent ? parent.width : 0
-    height: parent ? parent.height : 700
+    width: parent && parent.width > 0 ? parent.width : 360
     implicitWidth: width
-    implicitHeight: height
+    implicitHeight: mainContentColumn.implicitHeight + (root.isMobile ? 24 : 48)
+    height: implicitHeight
 
     Rectangle {
         anchors.fill: parent
         color: AppTheme.backgroundPrimary
     }
 
-    // Единственный нативный вертикальный скроллбар всей страницы
-    Flickable {
-        id: pageFlickable
-        anchors.fill: parent
-        clip: true
-        boundsBehavior: Flickable.StopAtBounds
-        contentWidth: width
-        contentHeight: mainContentColumn.implicitHeight + (root.isMobile ? 24 : 48)
-
-        QQC2.ScrollBar.vertical: QQC2.ScrollBar {
-            policy: QQC2.ScrollBar.AsNeeded
-            width: root.isMobile ? 4 : undefined
+    FolderDialog {
+        id: localFolderDialog
+        title: qsTr("Выберите папку с локальной музыкой")
+        onAccepted: {
+            if (root.controller && root.controller.localMusicService) {
+                root.controller.localMusicService.addDirectory(selectedFolder)
+            }
         }
+    }
 
-        ColumnLayout {
-            id: mainContentColumn
-            width: parent.width - (root.isMobile ? 24 : 48)
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.top: parent.top
-            anchors.topMargin: root.isMobile ? 16 : 24
-            spacing: root.isMobile ? 18 : 28
+    ColumnLayout {
+        id: mainContentColumn
+        width: parent.width - (root.isMobile ? 24 : 48)
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.top: parent.top
+        anchors.topMargin: root.isMobile ? 16 : 24
+        spacing: root.isMobile ? 18 : 28
 
             // =================================================================
             // 1. ЗАГОЛОВОК СТРАНИЦЫ
@@ -307,48 +303,49 @@ Item {
             }
 
             // =================================================================
-            // 4. ДЕСКТОПНЫЙ РЕЖИМ: СЕКЦИЯ «ПЛЕЙЛИСТЫ И РАЗДЕЛЫ КОЛЛЕКЦИИ»
+            // 4. СЕКЦИЯ «ПЛЕЙЛИСТЫ И РАЗДЕЛЫ КОЛЛЕКЦИИ»
             // =================================================================
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 16
-                visible: !root.isMobile
 
-                // Переключатель [ Вы собрали | Вам понравилось ]
-                RowLayout {
+                // Переключатель [ Вы собрали | Вам понравилось | Офлайн | Локальные ]
+                Flow {
                     Layout.fillWidth: true
-                    spacing: 12
+                    spacing: 8
 
-                    Rectangle {
-                        implicitHeight: 36
-                        implicitWidth: segRow.implicitWidth + 8
-                        radius: Kirigami.Units.cornerRadius
-                        color: Qt.rgba(Kirigami.Theme.backgroundColor.r, Kirigami.Theme.backgroundColor.g, Kirigami.Theme.backgroundColor.b, 0.55)
-                        border.width: 1
-                        border.color: Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g, Kirigami.Theme.textColor.b, 0.15)
-
-                        RowLayout {
-                            id: segRow
-                            anchors.centerIn: parent
-                            spacing: 4
-
-                            QQC2.ToolButton {
-                                text: qsTr("Вы собрали")
-                                checkable: true
-                                checked: root.collectionTab === 0
-                                onClicked: root.collectionTab = 0
-                            }
-
-                            QQC2.ToolButton {
-                                text: qsTr("Вам понравилось")
-                                checkable: true
-                                checked: root.collectionTab === 1
-                                onClicked: root.collectionTab = 1
-                            }
-                        }
+                    QQC2.Button {
+                        text: qsTr("Вы собрали")
+                        checkable: true
+                        checked: root.collectionTab === 0
+                        highlighted: root.collectionTab === 0
+                        onClicked: root.collectionTab = 0
                     }
 
-                    Item { Layout.fillWidth: true }
+                    QQC2.Button {
+                        text: qsTr("Вам понравилось")
+                        checkable: true
+                        checked: root.collectionTab === 1
+                        highlighted: root.collectionTab === 1
+                        onClicked: root.collectionTab = 1
+                    }
+
+                    QQC2.Button {
+                        text: qsTr("Офлайн") + (root.controller && root.controller.offlineCacheService && root.controller.offlineCacheService.cachedTracks.length > 0 ? (" (" + root.controller.offlineCacheService.cachedTracks.length + ")") : "")
+                        checkable: true
+                        checked: root.collectionTab === 2
+                        highlighted: root.collectionTab === 2
+                        onClicked: root.collectionTab = 2
+                    }
+
+                    QQC2.Button {
+                        text: qsTr("Локальные") + (root.controller && root.controller.localMusicService && root.controller.localMusicService.trackCount > 0 ? (" (" + root.controller.localMusicService.trackCount + ")") : "")
+                        icon.name: "folder-music"
+                        checkable: true
+                        checked: root.collectionTab === 3
+                        highlighted: root.collectionTab === 3
+                        onClicked: root.collectionTab = 3
+                    }
                 }
 
                 // Вкладка «Вы собрали»: карточка создания + ваши плейлисты
@@ -543,6 +540,201 @@ Item {
                         }
                     }
                 }
+
+                // Вкладка «Только офлайн»: Локальный кэш треков, альбомов и размер на диске
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 16
+                    visible: root.collectionTab === 2
+
+                    // Верхняя информационная панель офлайн-режима
+                    Rectangle {
+                        Layout.fillWidth: true
+                        implicitHeight: 64
+                        radius: Kirigami.Units.cornerRadius
+                        color: AppTheme.panelSecondary
+                        border.width: 1
+                        border.color: AppTheme.borderSubtle
+
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.margins: 14
+                            spacing: 14
+
+                            Kirigami.Icon {
+                                source: "folder-download"
+                                implicitWidth: 28
+                                implicitHeight: 28
+                                color: Kirigami.Theme.highlightColor
+                            }
+
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: 2
+
+                                QQC2.Label {
+                                    text: qsTr("Офлайн-медиатека")
+                                    font.bold: true
+                                }
+
+                                QQC2.Label {
+                                    text: (root.controller && root.controller.offlineCacheService)
+                                        ? (qsTr("Занято на диске: ") + root.controller.offlineCacheService.totalCachedSizeFormatted + qsTr(", треков: ") + root.controller.offlineCacheService.cachedTracks.length)
+                                        : ""
+                                    font.pixelSize: 11
+                                    color: Kirigami.Theme.disabledTextColor
+                                }
+                            }
+
+                            QQC2.Switch {
+                                text: qsTr("Режим без сети")
+                                checked: root.controller && root.controller.offlineCacheService && root.controller.offlineCacheService.isOfflineMode
+                                onToggled: {
+                                    if (root.controller && root.controller.offlineCacheService) {
+                                        root.controller.offlineCacheService.isOfflineMode = checked
+                                    }
+                                }
+                            }
+
+                            QQC2.Button {
+                                text: qsTr("Очистить")
+                                icon.name: "edit-clear"
+                                enabled: root.controller && root.controller.offlineCacheService && root.controller.offlineCacheService.cachedTracks.length > 0
+                                onClicked: {
+                                    if (root.controller && root.controller.offlineCacheService) {
+                                        root.controller.offlineCacheService.clearOfflineCache()
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Список скачанных треков
+                    Kirigami.PlaceholderMessage {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 180
+                        visible: !root.controller || !root.controller.offlineCacheService || root.controller.offlineCacheService.cachedTracks.length === 0
+                        icon.name: "folder-download"
+                        text: qsTr("Офлайн-кэш пуст")
+                        explanation: qsTr("Скачивайте треки и целые альбомы в локальное хранилище для прослушивания без подключения к сети.")
+                    }
+
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 4
+                        visible: root.controller && root.controller.offlineCacheService && root.controller.offlineCacheService.cachedTracks.length > 0
+
+                        Repeater {
+                            model: (root.controller && root.controller.offlineCacheService) ? root.controller.offlineCacheService.cachedTracks : []
+                            delegate: TrackRow {
+                                Layout.fillWidth: true
+                                controller: root.controller
+                                rowIndex: index
+                                trackId: String(modelData.id || "")
+                                title: String(modelData.title || "")
+                                artist: String(modelData.artist || "")
+                                album: String(modelData.album || "")
+                                albumId: String(modelData.albumId || "")
+                                coverUri: String(modelData.coverUri || "")
+                                durationMs: Number(modelData.durationMs || 0)
+
+                                onActivated: {
+                                    if (root.controller && modelData.id) {
+                                        root.controller.playOfflineTrack(String(modelData.id))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Вкладка «Локальные»: музыка из указанных пользователем папок
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 14
+                    visible: root.collectionTab === 3
+
+                    Rectangle {
+                        Layout.fillWidth: true
+                        implicitHeight: localToolbarRow.implicitHeight + 24
+                        radius: Kirigami.Units.cornerRadius
+                        color: AppTheme.panelSecondary
+                        border.width: 1
+                        border.color: AppTheme.borderSubtle
+
+                        Flow {
+                            id: localToolbarRow
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+                            anchors.margins: 12
+                            spacing: 10
+
+                            QQC2.Button {
+                                text: qsTr("Выбрать папку…")
+                                icon.name: "folder-add"
+                                onClicked: localFolderDialog.open()
+                            }
+
+                            QQC2.Button {
+                                text: qsTr("Обновить")
+                                icon.name: "view-refresh"
+                                enabled: root.controller && root.controller.localMusicService && !root.controller.localMusicService.isScanning
+                                onClicked: {
+                                    if (root.controller && root.controller.localMusicService) {
+                                        root.controller.localMusicService.rescan()
+                                    }
+                                }
+                            }
+
+                            QQC2.Label {
+                                height: 32
+                                verticalAlignment: Text.AlignVCenter
+                                color: Kirigami.Theme.disabledTextColor
+                                text: (root.controller && root.controller.localMusicService)
+                                    ? root.controller.localMusicService.statusText
+                                    : ""
+                            }
+                        }
+                    }
+
+                    Kirigami.PlaceholderMessage {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 180
+                        visible: !root.controller || !root.controller.localMusicService || root.controller.localMusicService.localTracks.length === 0
+                        icon.name: "folder-music"
+                        text: qsTr("Локальные треки не найдены")
+                        explanation: qsTr("Нажмите «Выбрать папку…», чтобы добавить каталог с MP3, FLAC, OGG или M4A файлами.")
+                    }
+
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 4
+                        visible: root.controller && root.controller.localMusicService && root.controller.localMusicService.localTracks.length > 0
+
+                        Repeater {
+                            model: (root.controller && root.controller.localMusicService)
+                                ? root.controller.localMusicService.localTracks
+                                : []
+                            delegate: TrackRow {
+                                Layout.fillWidth: true
+                                controller: root.controller
+                                rowIndex: index
+                                trackId: String(modelData.id || "")
+                                title: String(modelData.title || "")
+                                artist: String(modelData.artist || "")
+                                album: String(modelData.album || "")
+                                durationMs: Number(modelData.durationMs || 0)
+
+                                onActivated: {
+                                    if (root.controller) {
+                                        root.controller.playLocalTrack(index)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             // =================================================================
@@ -698,9 +890,7 @@ Item {
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
                             onClicked: {
-                                if (typeof mainLayout !== "undefined" && mainLayout.selectSection) {
-                                    mainLayout.selectSection("liked")
-                                }
+                                root.collectionTab = 2
                             }
                         }
                     }
@@ -895,7 +1085,6 @@ Item {
                 }
             }
         }
-    }
 
     Component.onCompleted: {
         if (root.controller === null || root.controller === undefined) {
