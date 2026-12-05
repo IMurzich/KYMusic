@@ -26,7 +26,6 @@ SearchController::SearchController(SearchService *searchService,
 
     m_searching = true;
     emit searchingChanged();
-    emit statusChanged("Поиск...");
   });
 
   connect(
@@ -65,13 +64,26 @@ SearchController::SearchController(SearchService *searchService,
           m_artistsModel->setArtists(results.artists);
           m_albumsModel->setAlbums(results.albums);
           m_playlistsModel->setPlaylists(results.playlists);
-
+          m_podcastsList = results.podcasts;
         } else {
           m_model->appendResults(results.tracks);
           m_artistsModel->appendArtists(results.artists);
           m_albumsModel->appendAlbums(results.albums);
           m_playlistsModel->appendPlaylists(results.playlists);
+          m_podcastsList.append(results.podcasts);
         }
+
+        QVariantList pList;
+        for (const Podcast &podcast : m_podcastsList) {
+          QVariantMap map;
+          map.insert(QStringLiteral("id"), podcast.id);
+          map.insert(QStringLiteral("title"), podcast.title);
+          map.insert(QStringLiteral("description"), podcast.description);
+          map.insert(QStringLiteral("coverUri"), podcast.coverUri);
+          pList.append(map);
+        }
+        m_podcasts = pList;
+        emit podcastsChanged();
 
         m_currentPage = results.page;
 
@@ -82,8 +94,6 @@ SearchController::SearchController(SearchService *searchService,
           m_canLoadMore = canLoadMore;
           emit canLoadMoreSearchChanged();
         }
-
-        emit statusChanged(QStringLiteral("Найдено результатов: %1").arg(results.total));
       });
 
   connect(m_searchService, &SearchService::suggestionsReceived, this,
@@ -336,6 +346,17 @@ void SearchController::selectPlaylistResult(int index) {
   }
 
   emit playlistClicked(playlist.uid, playlist.kind);
+}
+
+void SearchController::selectSearchPodcast(int index) {
+  if (index < 0 || index >= m_podcastsList.size()) {
+    return;
+  }
+  emit podcastClicked(m_podcastsList.at(index).id);
+}
+
+QVariantList SearchController::podcasts() const {
+  return m_podcasts;
 }
 
 SearchModel *SearchController::model() const {

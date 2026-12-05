@@ -9,12 +9,25 @@ Item {
 
     property var controller: null
 
-    readonly property bool fillHeight: true
-
     width: parent ? parent.width : 0
-    height: parent ? parent.height : 700
     implicitWidth: width
-    implicitHeight: height
+    implicitHeight: mainContentColumn.implicitHeight + (root.isMobile ? 24 : 48)
+    height: implicitHeight
+
+    function formatTotalDuration(ms) {
+        const totalMin = Math.floor(Number(ms || 0) / 60000)
+        if (totalMin < 1) return qsTr("0 мин")
+        const days = Math.floor(totalMin / 1440)
+        const hours = Math.floor((totalMin % 1440) / 60)
+        const mins = totalMin % 60
+        if (days > 0) {
+            return qsTr("%1 д %2 ч").arg(days).arg(hours)
+        }
+        if (hours > 0) {
+            return qsTr("%1 ч %2 мин").arg(hours).arg(mins)
+        }
+        return qsTr("%1 мин").arg(mins)
+    }
 
     readonly property bool isMobile:
         (typeof window !== "undefined" && window.isMobileMode) || width < 800
@@ -42,29 +55,13 @@ Item {
         color: AppTheme.backgroundPrimary
     }
 
-    Flickable {
-        id: pageFlickable
-        anchors.fill: parent
-        clip: true
-        boundsBehavior: Flickable.StopAtBounds
-        contentWidth: width
-        contentHeight: mainContentColumn.implicitHeight + (root.isMobile ? 24 : 48)
-
-        QQC2.ScrollBar.vertical: QQC2.ScrollBar {
-            id: statsScrollBar
-            policy: QQC2.ScrollBar.AsNeeded
-            width: root.isMobile ? 3 : 10
-            opacity: root.isMobile ? (active ? 0.5 : 0) : 1
-            Behavior on opacity { NumberAnimation { duration: 150 } }
-        }
-
-        ColumnLayout {
-            id: mainContentColumn
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.top: parent.top
-            anchors.margins: root.isMobile ? 12 : 24
-            spacing: root.isMobile ? 16 : 24
+    ColumnLayout {
+        id: mainContentColumn
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: parent.top
+        anchors.margins: root.isMobile ? 12 : 24
+        spacing: root.isMobile ? 16 : 24
 
             // =================================================================
             // ЗАГОЛОВОК СТРАНИЦЫ + КНОПКА СБРОСА
@@ -85,12 +82,26 @@ Item {
                     }
                 }
 
-                Kirigami.Heading {
+                ColumnLayout {
                     Layout.fillWidth: true
-                    level: 1
-                    text: qsTr("Статистика прослушивания")
-                    font.bold: true
-                    elide: Text.ElideRight
+                    spacing: 2
+
+                    Kirigami.Heading {
+                        Layout.fillWidth: true
+                        level: 1
+                        text: qsTr("Статистика за всё время")
+                        font.bold: true
+                        elide: Text.ElideRight
+                    }
+
+                    QQC2.Label {
+                        Layout.fillWidth: true
+                        visible: root.stats && root.stats.firstRecordedDate && root.stats.firstRecordedDate.length > 0
+                        text: root.stats ? qsTr("Учитываются все прослушивания с %1").arg(root.stats.firstRecordedDate) : ""
+                        font.pixelSize: 12
+                        color: Kirigami.Theme.disabledTextColor
+                        elide: Text.ElideRight
+                    }
                 }
 
                 QQC2.Button {
@@ -161,7 +172,7 @@ Item {
 
                         QQC2.Label {
                             Layout.fillWidth: true
-                            text: root.stats ? AppTheme.formatTime(root.stats.totalPlayTimeMs) : "0:00"
+                            text: root.stats ? root.formatTotalDuration(root.stats.totalPlayTimeMs) : qsTr("0 мин")
                             font.pixelSize: 22
                             font.bold: true
                             color: Kirigami.Theme.textColor
@@ -692,6 +703,5 @@ Item {
             }
 
             Item { Layout.preferredHeight: 32 }
-        }
     }
 }

@@ -241,7 +241,7 @@ Item {
                         spacing: 24
 
                         Repeater {
-                            model: ["Треки", "Альбомы", "Исполнители", "Плейлисты"]
+                            model: ["Треки", "Альбомы", "Исполнители", "Плейлисты", "Подкасты"]
 
                             delegate: Rectangle {
                                 required property string modelData
@@ -720,6 +720,70 @@ Item {
                         }
                     }
                 }
+
+                // Подкасты
+                Item {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+
+                    GridView {
+                        anchors.fill: parent
+                        clip: true
+                        boundsBehavior: Flickable.StopAtBounds
+
+                        cellWidth: root.isMobile ? Math.floor((width - 8) / 2) : 176
+                        cellHeight: root.isMobile ? (cellWidth + 58) : 230
+
+                        ScrollBar.vertical: ScrollBar {
+                            policy: ScrollBar.AsNeeded
+                            width: root.isMobile ? 4 : undefined
+                        }
+
+                        model: root.controller && root.controller.searchController
+                            ? root.controller.searchController.podcasts
+                            : []
+
+                        delegate: Item {
+                            required property var modelData
+                            required property int index
+                            width: GridView.view.cellWidth
+                            height: GridView.view.cellHeight
+
+                            KdeMediaCard {
+                                anchors.centerIn: parent
+                                cardWidth: parent.width - 12
+                                cardHeight: parent.height - 12
+                                title: String(modelData.title || "")
+                                subtitle: String(modelData.description || "")
+                                coverUri: String(modelData.coverUri || "")
+
+                                onActivated: {
+                                    if (root.controller) {
+                                        root.controller.selectSearchPodcast(index)
+                                    }
+                                }
+                                onPlayRequested: {
+                                    if (root.controller && modelData.id) {
+                                        root.controller.playAlbum(String(modelData.id))
+                                    }
+                                }
+                            }
+                        }
+
+                        Label {
+                            anchors.centerIn: parent
+
+                            text: root.controller && root.controller.searching
+                                ? qsTr("Поиск...")
+                                : qsTr("Подкасты не найдены")
+
+                            color: AppTheme.textSecondary
+
+                            visible: !root.controller || !root.controller.searchController ||
+                                root.controller.searchController.podcasts.length === 0
+                        }
+                    }
+                }
             }
         }
     }
@@ -734,6 +798,7 @@ Item {
                 case "Альбомы": return 1
                 case "Исполнители": return 2
                 case "Плейлисты": return 3
+                case "Подкасты": return 4
                 default: return 0
             }
         }

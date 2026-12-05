@@ -22,10 +22,23 @@ LyricsController::LyricsController(TrackService *trackService,
 
   connect(m_trackService, &TrackService::supplementReceived, this,
           [this](const TrackSupplementary &supplement) {
+            const Track current = m_playbackController->currentTrack();
+            const QString currentId = current.id;
+            // Убеждаемся, что ответ относится к текущему треку
+            if (supplement.trackId != currentId &&
+                !currentId.startsWith(supplement.trackId) &&
+                !supplement.trackId.startsWith(currentId)) {
+              return;
+            }
+            // Не затираем синхронизированные LRC-таймкоды обычным несинхронизированным текстом
+            if (m_supplementary.hasTimedLines() && !supplement.hasTimedLines()) {
+              return;
+            }
             m_supplementary = supplement;
             m_currentLyricLine = -1;
             emit lyricsChanged();
             emit currentLyricLineChanged();
+            updateCurrentLyricLine();
           });
 
   connect(m_playerService, &PlayerService::positionChanged, this,
@@ -36,7 +49,14 @@ void LyricsController::loadLyrics() {
   const Track track = m_playbackController->currentTrack();
   const QString id = track.id;
   if (id.isEmpty()) return;
+
+  // Если текст для этого трека уже есть, не сбрасываем и не перезапрашиваем
+  if (m_supplementary.trackId == id && lyricsAvailable()) {
+    return;
+  }
+
   m_supplementary = {};
+  m_supplementary.trackId = id;
   m_currentLyricLine = -1;
   emit lyricsChanged();
   emit currentLyricLineChanged();

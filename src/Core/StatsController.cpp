@@ -14,6 +14,7 @@ constexpr auto kStatsArtistsKey = "stats/artists";
 constexpr auto kStatsTotalPlaysKey = "stats/totalPlays";
 constexpr auto kStatsTotalTimeKey = "stats/totalTime";
 constexpr auto kStatsDaysKey = "stats/days";
+constexpr auto kStatsFirstDateKey = "stats/firstDate";
 
 // Ключ дня "YYYY-MM-DD" для локальной даты.
 QString dayKey(const QDateTime &dt) {
@@ -30,8 +31,12 @@ int StatsController::totalPlays() const {
   return m_totalPlays;
 }
 
-int StatsController::totalPlayTimeMs() const {
+qint64 StatsController::totalPlayTimeMs() const {
   return m_totalPlayTimeMs;
+}
+
+QString StatsController::firstRecordedDate() const {
+  return m_firstRecordedDate;
 }
 
 int StatsController::trackCount() const {
@@ -71,7 +76,11 @@ void StatsController::recordPlay(const QString &trackId, const QString &title,
   }
 
   m_totalPlays += 1;
-  if (durationMs > 0) m_totalPlayTimeMs += static_cast<int>(durationMs);
+  if (durationMs > 0) m_totalPlayTimeMs += durationMs;
+
+  if (m_firstRecordedDate.isEmpty()) {
+    m_firstRecordedDate = QDate::currentDate().toString(QStringLiteral("dd.MM.yyyy"));
+  }
 
   // Секунды прослушивания за сегодняшний день — для графика «минуты по дням».
   const QString key = dayKey(QDateTime::currentDateTime());
@@ -157,8 +166,10 @@ QVariantList StatsController::topArtists(int limit) const {
 void StatsController::reset() {
   m_tracks.clear();
   m_artists.clear();
+  m_days.clear();
   m_totalPlays = 0;
   m_totalPlayTimeMs = 0;
+  m_firstRecordedDate = QDate::currentDate().toString(QStringLiteral("dd.MM.yyyy"));
   persist();
   emit statsChanged();
 }
@@ -170,6 +181,7 @@ void StatsController::persist() const {
   settings.setValue(QLatin1String(kStatsTotalPlaysKey), m_totalPlays);
   settings.setValue(QLatin1String(kStatsTotalTimeKey), m_totalPlayTimeMs);
   settings.setValue(QLatin1String(kStatsDaysKey), m_days);
+  settings.setValue(QLatin1String(kStatsFirstDateKey), m_firstRecordedDate);
 }
 
 void StatsController::load() {
@@ -177,6 +189,10 @@ void StatsController::load() {
   m_tracks = settings.value(QLatin1String(kStatsTracksKey)).toMap();
   m_artists = settings.value(QLatin1String(kStatsArtistsKey)).toMap();
   m_totalPlays = settings.value(QLatin1String(kStatsTotalPlaysKey), 0).toInt();
-  m_totalPlayTimeMs = settings.value(QLatin1String(kStatsTotalTimeKey), 0).toInt();
+  m_totalPlayTimeMs = settings.value(QLatin1String(kStatsTotalTimeKey), 0).toLongLong();
   m_days = settings.value(QLatin1String(kStatsDaysKey)).toMap();
+  m_firstRecordedDate = settings.value(QLatin1String(kStatsFirstDateKey)).toString();
+  if (m_firstRecordedDate.isEmpty() && m_totalPlays > 0) {
+    m_firstRecordedDate = QDate::currentDate().toString(QStringLiteral("dd.MM.yyyy"));
+  }
 }

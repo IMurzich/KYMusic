@@ -31,6 +31,7 @@ struct Track {
   QList<Album> albums;
   bool liked = false;
   bool disliked = false;
+  QString url;
 
   // Права на воспроизведение через Music API. У глав аудиокниг и выпусков
   // подкастов сервер отдаёт available=false, а звук даёт только в Яндекс

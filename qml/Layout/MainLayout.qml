@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import YaMusic 1.0
 
@@ -39,12 +40,42 @@ Item {
         authController: root.authController
     }
 
+    property bool isRefreshing: false
+
+    Timer {
+        id: refreshTimer
+        interval: 1200
+        repeat: false
+        onTriggered: root.isRefreshing = false
+    }
+
     function selectSection(section) {
         navigationController.selectSection(section)
     }
 
     function openMenu(targetItem) {
         topBar.openMenu(targetItem)
+    }
+
+    function triggerRefresh() {
+        if (!root.controller) return
+        root.isRefreshing = true
+        refreshTimer.restart()
+        if (root.currentSection === "home") {
+            if (root.controller.personalController) {
+                root.controller.personalController.loadRecommendations()
+                root.controller.personalController.loadWheel()
+            }
+        } else if (root.currentSection === "library" || root.currentSection === "liked" || root.currentSection === "playlists") {
+            root.controller.loadLibrary()
+            root.controller.loadLikedTracks()
+            root.controller.loadLikedAlbums()
+            root.controller.loadLikedArtists()
+        } else if (root.currentSection === "stations" || root.currentSection === "genres" || root.currentSection === "releases") {
+            if (root.controller.stationsController) root.controller.stationsController.loadStations()
+            if (root.controller.genreController) root.controller.genreController.loadGenres()
+            if (root.controller.personalController) root.controller.personalController.loadRecommendations()
+        }
     }
 
     Rectangle {
@@ -112,7 +143,13 @@ Item {
                 anchors.rightMargin: (typeof window !== "undefined" && window.isMobileMode) ? 10 : Kirigami.Units.smallSpacing
 
                 clip: true
-                boundsBehavior: Flickable.StopAtBounds
+                boundsBehavior: (typeof window !== "undefined" && window.isMobileMode) ? Flickable.DragOverBounds : Flickable.StopAtBounds
+
+                onMovementEnded: {
+                    if ((typeof window !== "undefined" && window.isMobileMode) && contentY <= -50 && !root.isRefreshing) {
+                        root.triggerRefresh()
+                    }
+                }
 
                 readonly property bool pageIsFillHeight:
                     pageLoader.item !== null && pageLoader.item !== undefined &&
@@ -167,6 +204,57 @@ Item {
                     width: pageLoader.width
                     height: contentScrollView.pageIsFillHeight ? 0 : 40
                     y: pageLoader.height
+                }
+            }
+
+            // Индикатор Pull-to-Refresh для Plasma Mobile
+            Item {
+                id: pullIndicator
+                visible: (typeof window !== "undefined" && window.isMobileMode) && (contentScrollView.contentY < -10 || root.isRefreshing)
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: root.isRefreshing ? 12 : Math.max(-40, -contentScrollView.contentY - 44)
+                z: 99
+                width: 140
+                height: 36
+
+                Rectangle {
+                    anchors.fill: parent
+                    radius: 18
+                    color: Kirigami.Theme.backgroundColor
+                    border.color: Kirigami.Theme.focusColor
+                    border.width: 1
+                    opacity: 0.95
+
+                    RowLayout {
+                        anchors.centerIn: parent
+                        spacing: 8
+
+                        Kirigami.Icon {
+                            visible: !root.isRefreshing
+                            source: "view-refresh"
+                            implicitWidth: 18
+                            implicitHeight: 18
+                            rotation: Math.min(360, Math.max(0, (-contentScrollView.contentY - 10) * 5))
+                        }
+
+                        BusyIndicator {
+                            visible: root.isRefreshing
+                            running: root.isRefreshing
+                            implicitWidth: 18
+                            implicitHeight: 18
+                        }
+
+                        Label {
+                            text: root.isRefreshing ? qsTr("Обновление...") : (contentScrollView.contentY <= -50 ? qsTr("Отпустите") : qsTr("Потяните"))
+                            font.pixelSize: 11
+                            font.bold: true
+                            color: Kirigami.Theme.textColor
+                        }
+                    }
+                }
+
+                Behavior on y {
+                    NumberAnimation { duration: 150; easing.type: Easing.OutCubic }
                 }
             }
         }

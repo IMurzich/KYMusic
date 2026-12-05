@@ -34,11 +34,24 @@ Kirigami.ApplicationWindow {
     QC.Settings {
         id: windowSettings
         category: "ui"
+        property bool showSearch: true
+        property bool showWave: true
+        property bool showReleases: true
+        property bool showGenres: true
+        property bool showStations: true
+        property bool showPodcasts: true
+        property bool showPlaylists: true
+        property bool showSport: true
+        property bool showLiked: true
+        property bool showStats: true
+        property bool sidebarCompact: false
         property bool showMenuBar: false
+        property bool closeToTray: true
         property bool ambientGlow: true
         property string layoutMode: "auto"
     }
 
+    readonly property alias uiSettings: windowSettings
     readonly property string layoutModeChoice: windowSettings.layoutMode
     readonly property bool isMobileMode: (layoutModeChoice === "mobile") || (layoutModeChoice === "auto" && (Kirigami.Settings.isMobile || window.width < Kirigami.Units.gridUnit * 38))
     readonly property bool ambientGlowEnabled: windowSettings.ambientGlow
@@ -46,6 +59,13 @@ Kirigami.ApplicationWindow {
     property int activeOverlay: overlayNone
     property bool showMenuBar: windowSettings.showMenuBar
     property alias sidebarVisible: mainLayout.sidebarVisible
+
+    onClosing: function(close) {
+        if (windowSettings.closeToTray && Qt.platform.os !== "android") {
+            close.accepted = false
+            window.hide()
+        }
+    }
 
     Shortcut {
         sequence: "Ctrl+M"
@@ -597,7 +617,17 @@ Kirigami.ApplicationWindow {
         target: appController
 
         function onStatusChanged(message) {
-            statusBar.show(message)
+            if (!message || message.length === 0) return
+            const lower = String(message).toLowerCase()
+            if (lower.indexOf("ошибка") !== -1 ||
+                lower.indexOf("не удалось") !== -1 ||
+                lower.indexOf("не авторизован") !== -1 ||
+                lower.indexOf("добавлен следующим") !== -1 ||
+                lower.indexOf("скачан") !== -1 ||
+                lower.indexOf("сохранен") !== -1 ||
+                lower.indexOf("скопирован") !== -1) {
+                statusBar.show(message)
+            }
         }
 
         function onSettingsRequested() {
@@ -797,16 +827,26 @@ Kirigami.ApplicationWindow {
                     }
                 }
 
-                // Свайп вверх по бару открывает полноэкранный мобильный плеер
+                // Жесты в мобильном мини-баре: горизонтальный свайп для треков вперед/назад, свайп вверх — развернуть плеер
                 DragHandler {
+                    id: mobileBarGesture
                     target: null
-                    xAxis.enabled: false
+                    xAxis.enabled: true
                     yAxis.enabled: true
                     onActiveChanged: {
-                        if (!active && translation.y < -20) {
-                            appController.lyricsController.loadLyrics()
-                            lyricsViewOverlay.activePane = "player"
-                            window.activeOverlay = window.overlayLyrics
+                        if (!active) {
+                            if (translation.y < -25) {
+                                // Свайп вверх: развернуть полноэкранный плеер
+                                appController.lyricsController.loadLyrics()
+                                lyricsViewOverlay.activePane = "player"
+                                window.activeOverlay = window.overlayLyrics
+                            } else if (translation.x < -40) {
+                                // Свайп влево: следующий трек
+                                appController.next()
+                            } else if (translation.x > 40) {
+                                // Свайп вправо: предыдущий трек
+                                appController.previous()
+                            }
                         }
                     }
                 }
@@ -927,5 +967,30 @@ Kirigami.ApplicationWindow {
         id: crashReportsDialog
 
         controller: appController
+    }
+
+    Connections {
+        target: appController
+
+        function onRequestToggleMiniPlayer() {
+            if (miniPlayer.visible) {
+                miniPlayer.hidePlayer()
+                window.show()
+                window.raise()
+                window.requestActivate()
+            } else {
+                window.hide()
+                miniPlayer.showPlayer()
+            }
+        }
+
+        function onRequestShowMainWindow() {
+            if (miniPlayer.visible) {
+                miniPlayer.hidePlayer()
+            }
+            window.show()
+            window.raise()
+            window.requestActivate()
+        }
     }
 }

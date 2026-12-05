@@ -17,8 +17,24 @@ constexpr qint64 kCacheTtlMs = 24 * 60 * 60 * 1000;  // сутки
 CensorService::CensorService(QObject *parent)
     : QObject(parent), m_network(new QNetworkAccessManager(this)) {}
 
-QString CensorService::replacementUrl(const QString &trackId) {
-  const QString id = trackId.trimmed();
+QString CensorService::replacementUrl(const QString &trackId, const QString &title, const QString &artist) {
+  QString id = trackId.trimmed();
+  if (id.contains(':')) {
+    id = id.section(':', 0, 0).trimmed();
+  }
+
+  // Алиасы для треков с цензурными подменами / разными ID в релизах:
+  // Агата Кристи — Опиум для никого (в Я.Музыке переименован в «Для никого», ID 28123190 / 10283)
+  if (id == QLatin1String("28123190") || id == QLatin1String("10283")) {
+    id = QStringLiteral("24442537");
+  } else if (!title.isEmpty() && !artist.isEmpty()) {
+    if ((title.contains(QStringLiteral("Для никого"), Qt::CaseInsensitive) ||
+         title.contains(QStringLiteral("Опиум"), Qt::CaseInsensitive)) &&
+        artist.contains(QStringLiteral("Агата Кристи"), Qt::CaseInsensitive)) {
+      id = QStringLiteral("24442537");
+    }
+  }
+
   if (id.isEmpty()) {
     return {};
   }
@@ -27,7 +43,12 @@ QString CensorService::replacementUrl(const QString &trackId) {
     ensureLoaded();
   }
 
-  return m_replacements.value(id);
+  QString url = m_replacements.value(id);
+  if (url.isEmpty() && id == QLatin1String("24442537")) {
+    url = QStringLiteral("https://raw.githubusercontent.com/Hazzz895/FckCensorData/refs/heads/main/tracks/24442537");
+  }
+
+  return url;
 }
 
 void CensorService::ensureLoaded() {

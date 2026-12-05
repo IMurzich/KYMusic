@@ -248,6 +248,7 @@ void PlayerService::playOnActiveVoice(const QString &url, QIODevice *device) {
 
     player.setSourceDevice(device);
     player.setPosition(0);
+    player.setPlaybackRate(m_playbackRate);
     applyVolume();
     player.play();
     return;
@@ -269,6 +270,7 @@ void PlayerService::playOnActiveVoice(const QString &url, QIODevice *device) {
   }
 
   player.setPosition(0);
+  player.setPlaybackRate(m_playbackRate);
   applyVolume();
   player.play();
 }
@@ -442,3 +444,30 @@ void PlayerService::stopVoice(bool second, bool clearSource) {
   else
     m_sourceDevice.clear();
 }
+
+void PlayerService::setAudioDevice(const QAudioDevice &device) {
+  if (device.isNull()) return;
+  m_audioOutput.setDevice(device);
+  m_secondOutput.setDevice(device);
+  emit audioDeviceChanged();
+}
+
+QAudioDevice PlayerService::audioDevice() const {
+  return m_audioOutput.device();
+}
+
+qreal PlayerService::playbackRate() const {
+  return m_playbackRate;
+}
+
+void PlayerService::setPlaybackRate(qreal rate) {
+  const qreal clamped = qBound(0.5, rate, 2.5);
+  if (qFuzzyCompare(m_playbackRate, clamped))
+    return;
+
+  m_playbackRate = clamped;
+  m_player.setPlaybackRate(m_playbackRate);
+  m_secondPlayer.setPlaybackRate(m_playbackRate);
+  emit playbackRateChanged();
+}
+

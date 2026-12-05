@@ -95,6 +95,17 @@ Item {
     signal addRequested(string trackId, string albumId)
     signal removeRequested(int index)
 
+    property real swipeOffset: 0
+
+    NumberAnimation {
+        id: swipeReturnAnim
+        target: root
+        property: "swipeOffset"
+        to: 0
+        duration: 220
+        easing.type: Easing.OutCubic
+    }
+
     TrackContextMenu {
         id: contextMenu
 
@@ -114,9 +125,84 @@ Item {
         onAddToPlaylistRequested: root.addRequested(root.trackId, root.albumId)
     }
 
+    // Подложка под строку для раскрытия действий свайпа (SwipeListItem стиль)
+    Item {
+        id: swipeActionsUnderlay
+        anchors.fill: parent
+        visible: Math.abs(root.swipeOffset) > 2
+
+        // Действие при свайпе вправо: «Добавить следующим в очередь»
+        Rectangle {
+            anchors.left: parent.left
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+            width: Math.max(0, root.swipeOffset)
+            color: AppTheme.accent
+            radius: root.cornerRadius
+            visible: root.swipeOffset > 0
+            clip: true
+
+            RowLayout {
+                anchors.left: parent.left
+                anchors.leftMargin: 16
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 6
+
+                Kirigami.Icon {
+                    source: "list-add"
+                    color: "white"
+                    Layout.preferredWidth: 20
+                    Layout.preferredHeight: 20
+                }
+
+                QQC2.Label {
+                    text: qsTr("Следующим")
+                    color: "white"
+                    font.weight: Font.DemiBold
+                    font.pixelSize: 12
+                }
+            }
+        }
+
+        // Действие при свайпе влево: «Лайк» или «Удалить из очереди»
+        Rectangle {
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+            width: Math.max(0, -root.swipeOffset)
+            color: root.showRemove ? AppTheme.error : (root.liked ? AppTheme.warning : AppTheme.accent)
+            radius: root.cornerRadius
+            visible: root.swipeOffset < 0
+            clip: true
+
+            RowLayout {
+                anchors.right: parent.right
+                anchors.rightMargin: 16
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 6
+
+                Kirigami.Icon {
+                    source: root.showRemove ? "edit-delete" : (root.liked ? "starred-symbolic" : "non-starred-symbolic")
+                    color: "white"
+                    Layout.preferredWidth: 20
+                    Layout.preferredHeight: 20
+                }
+
+                QQC2.Label {
+                    text: root.showRemove ? qsTr("Удалить") : (root.liked ? qsTr("Снять лайк") : qsTr("Нравится"))
+                    color: "white"
+                    font.weight: Font.DemiBold
+                    font.pixelSize: 12
+                }
+            }
+        }
+    }
+
     Rectangle {
         id: rowBackground
-        anchors.fill: parent
+        x: root.swipeOffset
+        width: parent.width
+        height: parent.height
         radius: root.cornerRadius
 
         color: root.highlighted
@@ -190,31 +276,50 @@ Item {
                 Layout.alignment: Qt.AlignVCenter
                 spacing: 2
 
-                // Название трека
-                QQC2.Label {
-                    id: titleLabel
+                RowLayout {
                     Layout.fillWidth: true
-                    text: root.title.length > 0 ? root.title : qsTr("Без названия")
-                    color: titleMouseArea.containsMouse && titleMouseArea.enabled
-                        ? AppTheme.accent
-                        : AppTheme.textPrimary
-                    font.pixelSize: 13
-                    font.weight: Font.DemiBold
-                    elide: Text.ElideRight
-                    maximumLineCount: 1
+                    spacing: 6
 
-                    MouseArea {
-                        id: titleMouseArea
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        enabled: root.titleLinkToAlbum && root.albumId.length > 0 && root.hasController
-                        cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                        z: 10
-                        onClicked: {
-                            if (root.hasController && root.albumId.length > 0) {
-                                root.controller.loadAlbum(root.albumId)
+                    // Название трека
+                    QQC2.Label {
+                        id: titleLabel
+                        Layout.fillWidth: true
+                        text: root.title.length > 0 ? root.title : qsTr("Без названия")
+                        color: titleMouseArea.containsMouse && titleMouseArea.enabled
+                            ? AppTheme.accent
+                            : AppTheme.textPrimary
+                        font.pixelSize: 13
+                        font.weight: Font.DemiBold
+                        elide: Text.ElideRight
+                        maximumLineCount: 1
+
+                        MouseArea {
+                            id: titleMouseArea
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            enabled: root.titleLinkToAlbum && root.albumId.length > 0 && root.hasController
+                            cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                            z: 10
+                            onClicked: {
+                                if (root.hasController && root.albumId.length > 0) {
+                                    root.controller.loadAlbum(root.albumId)
+                                }
                             }
                         }
+                    }
+
+                    // Бейдж «Скачано» (офлайн)
+                    Kirigami.Icon {
+                        visible: root.hasController && root.controller.offlineCacheService &&
+                                 root.controller.offlineCacheService.isTrackCached(root.trackId)
+                        source: "folder-download"
+                        implicitWidth: 14
+                        implicitHeight: 14
+                        color: Kirigami.Theme.positiveTextColor
+                        QQC2.ToolTip.visible: downloadHover.hovered
+                        QQC2.ToolTip.text: qsTr("Сохранено офлайн")
+
+                        HoverHandler { id: downloadHover }
                     }
                 }
 
@@ -395,6 +500,39 @@ Item {
                 if (mouse.button === Qt.RightButton && root.hasController) {
                     contextMenu.popup()
                 }
+            }
+        }
+    }
+
+    // Сенсорный свайп по строке трека (Kirigami.SwipeListItem поведение)
+    DragHandler {
+        id: swipeHandler
+        target: null
+        xAxis.enabled: true
+        yAxis.enabled: false
+        onActiveChanged: {
+            if (!active) {
+                if (root.swipeOffset > 65) {
+                    // Свайп вправо: добавить следующим в очередь
+                    if (root.hasController && root.trackId.length > 0) {
+                        root.controller.addTrackNextInQueue(
+                            root.trackId, root.title, root.artist, root.album, root.coverUri, root.durationMs
+                        )
+                    }
+                } else if (root.swipeOffset < -65) {
+                    // Свайп влево: удалить из очереди или переключить лайк
+                    if (root.showRemove) {
+                        root.removeRequested(root.rowIndex)
+                    } else if (root.hasController && root.trackId.length > 0) {
+                        root.controller.toggleLike(root.trackId, root.liked)
+                    }
+                }
+                swipeReturnAnim.start()
+            }
+        }
+        onTranslationChanged: {
+            if (active) {
+                root.swipeOffset = translation.x
             }
         }
     }

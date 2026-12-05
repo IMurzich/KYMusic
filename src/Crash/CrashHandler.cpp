@@ -31,6 +31,7 @@ namespace Crash {
 LogRing::LogRing(int capacity) : m_capacity(qMax(1, capacity)) {}
 
 void LogRing::append(const QString &line) {
+  const QMutexLocker locker(&m_mutex);
   m_lines.append(line);
 
   while (m_lines.size() > m_capacity)
@@ -38,6 +39,7 @@ void LogRing::append(const QString &line) {
 }
 
 QStringList LogRing::lines() const {
+  const QMutexLocker locker(&m_mutex);
   return m_lines;
 }
 

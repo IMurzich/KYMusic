@@ -71,6 +71,23 @@ void QueueService::addTrack(const Track &track) {
   emit queueChanged();
 }
 
+void QueueService::insertTrackNext(const Track &track) {
+  if (track.id.isEmpty()) return;
+
+  const int insertPos = (m_currentIndex >= 0 && m_currentIndex < m_tracks.size())
+                            ? m_currentIndex + 1
+                            : m_tracks.size();
+  m_tracks.insert(insertPos, track);
+  m_originalTracks.append(track);
+
+  if (m_currentIndex < 0) {
+    m_currentIndex = 0;
+    emit currentChanged();
+  }
+
+  emit queueChanged();
+}
+
 void QueueService::addTracks(const QList<Track> &tracks) {
   QList<Track> validTracks;
 

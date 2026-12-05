@@ -36,7 +36,54 @@ SearchResults SearchParser::parse(const QJsonObject &object) {
     const QJsonArray albumArray = albumsObject.value("results").toArray();
     for (const QJsonValue &albumValue : albumArray) {
       const QJsonObject albumObject = albumValue.toObject();
-      searchResults.albums.append(parseAlbum(albumObject));
+      const Album album = parseAlbum(albumObject);
+      if (album.type.contains(QStringLiteral("podcast"), Qt::CaseInsensitive) ||
+          albumObject.value("isPodcast").toBool()) {
+        Podcast podcast;
+        podcast.id = album.id;
+        podcast.title = album.title;
+        podcast.coverUri = album.coverUri;
+        const QJsonArray artists = albumObject.value("artists").toArray();
+        if (!artists.isEmpty()) {
+          podcast.description = artists.first().toObject().value("name").toString();
+        }
+        searchResults.podcasts.append(podcast);
+      }
+      searchResults.albums.append(album);
+    }
+  }
+
+  const QJsonObject podcastsObject = resultObject.value("podcasts").toObject();
+  if (!podcastsObject.isEmpty()) {
+    const QJsonArray podcastArray = podcastsObject.value("results").toArray();
+    for (const QJsonValue &podcastValue : podcastArray) {
+      const QJsonObject pObj = podcastValue.toObject();
+      Podcast podcast;
+      podcast.id = QString::number(pObj.value("id").toInteger());
+      if (podcast.id.isEmpty() || podcast.id == QStringLiteral("0")) {
+        podcast.id = pObj.value("id").toString();
+      }
+      podcast.title = pObj.value("title").toString();
+      podcast.description = pObj.value("description").toString();
+      if (podcast.description.isEmpty()) {
+        const QJsonArray artists = pObj.value("artists").toArray();
+        if (!artists.isEmpty()) {
+          podcast.description = artists.first().toObject().value("name").toString();
+        }
+      }
+      podcast.coverUri = ::parseCoverUri(pObj);
+      if (!podcast.id.isEmpty()) {
+        bool duplicate = false;
+        for (const Podcast &existing : searchResults.podcasts) {
+          if (existing.id == podcast.id) {
+            duplicate = true;
+            break;
+          }
+        }
+        if (!duplicate) {
+          searchResults.podcasts.append(podcast);
+        }
+      }
     }
   }
 

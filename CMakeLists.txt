@@ -67,6 +67,9 @@ if(NOT ANDROID)
     find_package(KF6StatusNotifierItem REQUIRED)
     find_package(KF6XmlGui REQUIRED)
     find_package(KF6QQC2DesktopStyle QUIET)
+    find_package(KF6Wallet QUIET)
+    find_package(KF6GlobalAccel QUIET)
+    find_package(KF6Notifications QUIET)
 endif()
 
 # Каталог модулей CMake (включая FindTagLib.cmake) — объявляем до
@@ -200,6 +203,11 @@ set(
         src/Core/PreloadController.cpp
         src/Core/UpdateController.cpp
         src/Core/StatsController.cpp
+        src/Core/SleepTimerService.cpp
+        src/Core/KdeAudioOutputManager.cpp
+        src/Core/OfflineCacheService.cpp
+        src/Core/AudiobookPodcastService.cpp
+        src/Core/LocalMusicService.cpp
 
         # Models
         src/Models/Account.cpp
@@ -227,6 +235,7 @@ set(
         # Media Controls (base + factory)
         src/MediaControls/SystemMediaControls.cpp
         src/MediaControls/MediaControlsFactory.cpp
+        src/MediaControls/SystemSleepInhibitor.cpp
 
         # Yandex
         src/Yandex/AccountParser.cpp
@@ -301,6 +310,9 @@ if(NOT ANDROID)
             APPEND YAMUSIC_SOURCES
             src/Core/KdeTrayController.cpp
             src/Core/KdeMenuManager.cpp
+            src/Core/KdeGlobalShortcuts.cpp
+            src/Core/SystemPowerWatcher.cpp
+            src/MediaControls/KYMusicDBusService.cpp
     )
 endif()
 
@@ -736,6 +748,21 @@ if(NOT ANDROID)
             KF6::XmlGui
     )
     target_compile_definitions(appYaMusic PRIVATE HAVE_KF6_COLORSCHEME=1)
+
+    if(KF6Wallet_FOUND)
+        target_link_libraries(appYaMusic PRIVATE KF6::Wallet)
+        target_compile_definitions(appYaMusic PRIVATE HAVE_KF6_WALLET=1)
+    endif()
+
+    if(KF6GlobalAccel_FOUND)
+        target_link_libraries(appYaMusic PRIVATE KF6::GlobalAccel)
+        target_compile_definitions(appYaMusic PRIVATE HAVE_KF6_GLOBALACCEL=1)
+    endif()
+
+    if(KF6Notifications_FOUND)
+        target_link_libraries(appYaMusic PRIVATE KF6::Notifications)
+        target_compile_definitions(appYaMusic PRIVATE HAVE_KF6_NOTIFICATIONS=1)
+    endif()
 endif()
 
 if(TagLib_FOUND)
@@ -928,6 +955,17 @@ if(WIN32 OR APPLE)
   )
 endif()
 
+# Установка Plasmoid виджета для KDE Plasma 6
+if(NOT ANDROID)
+    install(DIRECTORY plasmoid/
+            DESTINATION "${KDE_INSTALL_DATADIR}/plasma/plasmoids/org.kde.kymusic.plasmoid"
+            FILES_MATCHING
+            PATTERN "*.qml"
+            PATTERN "*.json"
+            PATTERN "*.xml"
+    )
+endif()
+
 # =============================================================
 # Tests
 #
@@ -1070,6 +1108,38 @@ target_link_libraries(
 add_test(
         NAME playlist_cover
         COMMAND tst_playlist_cover
+)
+
+qt_add_executable(
+        tst_stage3_services
+        tests/tst_stage3_services.cpp
+        src/Player/PlayerService.cpp
+)
+
+set_target_properties(
+        tst_stage3_services
+        PROPERTIES
+        MACOSX_BUNDLE FALSE
+        WIN32_EXECUTABLE FALSE
+)
+
+target_include_directories(
+        tst_stage3_services
+        PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}
+)
+
+target_link_libraries(
+        tst_stage3_services
+        PRIVATE
+        Qt6::Core
+        Qt6::Multimedia
+        Qt6::Test
+)
+
+add_test(
+        NAME stage3_services
+        COMMAND tst_stage3_services
 )
 
 endif()

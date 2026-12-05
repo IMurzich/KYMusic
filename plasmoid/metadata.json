@@ -1,0 +1,18 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Email": "polina_leyne@proton.me",
+                "Name": "Xyntril"
+            }
+        ],
+        "Category": "Multimedia",
+        "Description": "Управление KYMusic и «Моей волной» из панели и рабочего стола KDE Plasma 6",
+        "Icon": "kymusic",
+        "Id": "org.kde.kymusic.plasmoid",
+        "Name": "KYMusic",
+        "Version": "1.1.0",
+        "Website": "https://github.com/Xyntril/KYMusic"
+    },
+    "KPackageStructure": "Plasma/Applet"
+}

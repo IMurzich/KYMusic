@@ -27,6 +27,7 @@ public:
   void clearSource();
 
   void addTrack(const Track &track);
+  void insertTrackNext(const Track &track);
   void addTracks(const QList<Track> &tracks);
   void removeTrack(int index);
   void moveTrack(int from, int to);

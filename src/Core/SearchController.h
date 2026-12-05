@@ -1,5 +1,6 @@
 #pragma once
 
+#include "../Models/Podcast.h"
 #include "../Models/Track.h"
 #include "../Yandex/Catalog/SearchAlbumsModel.h"
 #include "../Yandex/Catalog/SearchArtistsModel.h"
@@ -26,6 +27,8 @@ class SearchController : public QObject {
   Q_PROPERTY(SearchAlbumsModel *albumsModel READ albumsModel CONSTANT)
 
   Q_PROPERTY(SearchPlaylistsModel *playlistsModel READ playlistsModel CONSTANT)
+
+  Q_PROPERTY(QVariantList podcasts READ podcasts NOTIFY podcastsChanged)
 
   // Подсказки запроса из /search/suggest.
   Q_PROPERTY(QStringList suggestions READ suggestions NOTIFY suggestionsChanged)
@@ -63,10 +66,13 @@ public:
 
   void selectPlaylistResult(int index);
 
+  Q_INVOKABLE void selectSearchPodcast(int index);
+
   SearchModel *model() const;
   SearchArtistsModel *artistsModel() const;
   SearchAlbumsModel *albumsModel() const;
   SearchPlaylistsModel *playlistsModel() const;
+  QVariantList podcasts() const;
 
   bool isSearching() const;
 
@@ -93,7 +99,11 @@ signals:
 
   void albumClicked(const QString &albumId);
 
+  void podcastClicked(const QString &albumId);
+
   void playlistClicked(const QString &uid, int kind);
+
+  void podcastsChanged();
 
 private:
   // Общий запуск запроса: запоминание в истории и разрешение
@@ -115,6 +125,8 @@ private:
   SearchArtistsModel *m_artistsModel = nullptr;
   SearchAlbumsModel *m_albumsModel = nullptr;
   SearchPlaylistsModel *m_playlistsModel = nullptr;
+  QVariantList m_podcasts;
+  QList<Podcast> m_podcastsList;
 
   bool m_searching = false;
   bool m_canLoadMore = false;

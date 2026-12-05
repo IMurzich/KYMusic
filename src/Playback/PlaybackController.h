@@ -17,6 +17,7 @@ class TrackCache;
 class StreamProxy;
 class AudioQualityController;
 class CensorService;
+class OfflineCacheService;
 class QNetworkAccessManager;
 class QNetworkReply;
 
@@ -56,6 +57,8 @@ public:
   // управляет PreloadController.
   TrackCache *trackCache() const;
   Playback::Preloader *preloader() const;
+  OfflineCacheService *offlineCacheService() const;
+  void setOfflineCacheService(OfflineCacheService *service);
 
   // Кодек и битрейт текущего стрима (для отображения качества).
   QString currentCodec() const;
@@ -220,4 +223,6 @@ private:
   // Отправка статистики прослушивания.
   std::function<QString()> m_uidProvider;
   bool m_reportSubmitted = false;
+
+  OfflineCacheService *m_offlineCacheService = nullptr;
 };

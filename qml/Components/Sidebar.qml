@@ -11,7 +11,7 @@ QQC2.Page {
     property string currentSection: "home"
 
     QC.Settings {
-        id: uiSettings
+        id: localUiSettings
         category: "ui"
         property bool showSearch: true
         property bool showWave: true
@@ -25,6 +25,8 @@ QQC2.Page {
         property bool showStats: true
         property bool sidebarCompact: false
     }
+
+    readonly property var uiSettings: (typeof window !== "undefined" && window.uiSettings) ? window.uiSettings : localUiSettings
 
     readonly property bool compactMode: uiSettings.sidebarCompact
     property int sidebarWidth: compactMode ? 56 : 220

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QAudioDevice>
 #include <QAudioOutput>
 #include <QIODevice>
 #include <QMediaPlayer>
@@ -18,6 +19,8 @@
 class PlayerService : public QObject {
   Q_OBJECT
 
+  Q_PROPERTY(qreal playbackRate READ playbackRate WRITE setPlaybackRate NOTIFY playbackRateChanged)
+
 public:
   explicit PlayerService(QObject *parent = nullptr);
 
@@ -27,6 +30,7 @@ public:
   qint64 duration() const;
   float volume() const;
   bool isMuted() const;
+  qreal playbackRate() const;
 
   // Длительность перекрёстного затухания: 0 — переход встык, как раньше.
   int crossfadeMs() const;
@@ -56,7 +60,14 @@ public slots:
   void setMuted(bool muted);
   void toggleMute();
 
+  void setAudioDevice(const QAudioDevice &device);
+  QAudioDevice audioDevice() const;
+
+  void setPlaybackRate(qreal rate);
+
 signals:
+  void playbackRateChanged();
+  void audioDeviceChanged();
   void playingChanged();
   void playbackStarted();
   void playbackPaused();
@@ -102,6 +113,7 @@ private:
 
   float m_volume = 1.0f;
   bool m_muted = false;
+  qreal m_playbackRate = 1.0;
 
   QString m_currentUrl;
   qint64 m_trackDurationMs = -1;

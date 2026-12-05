@@ -17,6 +17,10 @@ void AppController::selectSearchPlaylist(int index) {
   m_searchController->selectPlaylistResult(index);
 }
 
+void AppController::selectSearchPodcast(int index) {
+  m_searchController->selectSearchPodcast(index);
+}
+
 void AppController::selectMyWaveTrack(int index) {
   m_personalController->selectMyWaveTrack(index);
 }

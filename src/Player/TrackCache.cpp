@@ -54,6 +54,9 @@ qint64 TrackCache::limitBytes() const {
 
 QString TrackCache::identityFor(const QString &trackId) {
   QString id = trackId.trimmed();
+  if (id.startsWith(QLatin1String("local:"))) {
+    return id;
+  }
   if (id.startsWith(QLatin1String("file://"))) {
     QUrl url(id);
     id = QFileInfo(url.toLocalFile()).completeBaseName();

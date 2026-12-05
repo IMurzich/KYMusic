@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls as QQC2
+import QtQuick.Dialogs
 import QtQuick.Layouts
 import QtCore as QC
 import org.kde.kirigami as Kirigami
@@ -23,7 +24,7 @@ Item {
     height: implicitHeight
 
     QC.Settings {
-        id: uiSettings
+        id: localUiSettings
         category: "ui"
         property bool showSearch: true
         property bool showWave: true
@@ -40,6 +41,18 @@ Item {
         property bool closeToTray: true
         property bool ambientGlow: true
         property string layoutMode: "auto"
+    }
+
+    readonly property var uiSettings: (typeof window !== "undefined" && window.uiSettings) ? window.uiSettings : localUiSettings
+
+    FolderDialog {
+        id: localMusicFolderDialog
+        title: qsTr("Выберите папку с музыкой")
+        onAccepted: {
+            if (root.controller && root.controller.localMusicService) {
+                root.controller.localMusicService.addDirectory(selectedFolder)
+            }
+        }
     }
 
     readonly property var updateController:
@@ -515,6 +528,37 @@ Item {
             }
         }
 
+        RowLayout {
+            Kirigami.FormData.label: qsTr("Таймер сна:")
+            Layout.fillWidth: true
+            spacing: 8
+
+            QQC2.Label {
+                text: (root.controller && root.controller.sleepTimerService && root.controller.sleepTimerService.isActive)
+                    ? root.controller.sleepTimerService.statusText
+                    : qsTr("Не активен")
+                font.bold: root.controller && root.controller.sleepTimerService && root.controller.sleepTimerService.isActive
+            }
+
+            QQC2.Button {
+                text: qsTr("15 мин")
+                onClicked: if (root.controller && root.controller.sleepTimerService) root.controller.sleepTimerService.startTimer(15)
+            }
+            QQC2.Button {
+                text: qsTr("30 мин")
+                onClicked: if (root.controller && root.controller.sleepTimerService) root.controller.sleepTimerService.startTimer(30)
+            }
+            QQC2.Button {
+                text: qsTr("60 мин")
+                onClicked: if (root.controller && root.controller.sleepTimerService) root.controller.sleepTimerService.startTimer(60)
+            }
+            QQC2.Button {
+                text: qsTr("Отключить")
+                enabled: root.controller && root.controller.sleepTimerService && root.controller.sleepTimerService.isActive
+                onClicked: if (root.controller && root.controller.sleepTimerService) root.controller.sleepTimerService.stopTimer()
+            }
+        }
+
         Kirigami.Heading {
             Kirigami.FormData.isSection: true
             text: qsTr("Кэш и память")
@@ -567,6 +611,75 @@ Item {
                         root.preloadController.clearCache()
                     }
                 }
+            }
+        }
+
+        Kirigami.Heading {
+            Kirigami.FormData.isSection: true
+            text: qsTr("Локальная музыка")
+        }
+
+        ColumnLayout {
+            Kirigami.FormData.label: qsTr("Папки с музыкой:")
+            Layout.fillWidth: true
+            spacing: 8
+
+            Repeater {
+                model: (root.controller && root.controller.localMusicService)
+                    ? root.controller.localMusicService.musicDirectories
+                    : []
+                delegate: RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+
+                    QQC2.Label {
+                        Layout.fillWidth: true
+                        text: modelData
+                        elide: Text.ElideMiddle
+                    }
+
+                    QQC2.ToolButton {
+                        icon.name: "list-remove"
+                        QQC2.ToolTip.visible: hovered
+                        QQC2.ToolTip.text: qsTr("Удалить папку")
+                        onClicked: {
+                            if (root.controller && root.controller.localMusicService) {
+                                root.controller.localMusicService.removeDirectory(modelData)
+                            }
+                        }
+                    }
+                }
+            }
+
+            RowLayout {
+                spacing: 8
+
+                QQC2.Button {
+                    text: qsTr("Добавить папку…")
+                    icon.name: "folder-add"
+                    onClicked: localMusicFolderDialog.open()
+                }
+
+                QQC2.Button {
+                    text: qsTr("Пересканировать")
+                    icon.name: "view-refresh"
+                    enabled: root.controller && root.controller.localMusicService && !root.controller.localMusicService.isScanning
+                    onClicked: {
+                        if (root.controller && root.controller.localMusicService) {
+                            root.controller.localMusicService.rescan()
+                        }
+                    }
+                }
+            }
+
+            QQC2.Label {
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                font.pointSize: Kirigami.Theme.smallFont.pointSize
+                opacity: 0.75
+                text: (root.controller && root.controller.localMusicService)
+                    ? root.controller.localMusicService.statusText
+                    : ""
             }
         }
 

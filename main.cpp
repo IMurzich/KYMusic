@@ -10,10 +10,16 @@
 #include <KIconTheme>
 #include "src/Core/KdeTrayController.h"
 #include "src/Core/KdeMenuManager.h"
+#include "src/Core/KdeGlobalShortcuts.h"
+#include "src/Core/SystemPowerWatcher.h"
+#include "src/MediaControls/KYMusicDBusService.h"
 #endif
 
 #include "src/Core/AppController.h"
 #include "src/Core/AuthController.h"
+#include "src/Core/KdeAudioOutputManager.h"
+#include "src/Core/SleepTimerService.h"
+#include "src/MediaControls/SystemSleepInhibitor.h"
 
 #include "src/Crash/CrashHandler.h"
 #include "src/Yandex/Account/AccountService.h"
@@ -125,9 +131,27 @@ int main(int argc, char *argv[])
         &accountService
     );
 
+    auto *sleepTimerService = appController.sleepTimerService();
+    auto *audioManager = appController.audioOutputManager();
+
+    auto *sleepInhibitor = new SystemSleepInhibitor(appController.playbackController(), &app);
+    Q_UNUSED(sleepInhibitor);
+
 #if !defined(Q_OS_ANDROID)
-    // Системный трей KDE Plasma (KStatusNotifierItem) привязан к жизненному циклу app
-    auto *trayController = new KdeTrayController(appController.playbackController(), &app);
+    // Глобальные хоткеи KDE Plasma (KGlobalAccel: Лайк, Дизлайк+пропуск, Мини-плеер)
+    auto *globalShortcuts = new KdeGlobalShortcuts(&appController, &app);
+    Q_UNUSED(globalShortcuts);
+
+    // Автопауза при уходе в сон (org.freedesktop.login1.Manager)
+    auto *powerWatcher = new SystemPowerWatcher(appController.playbackController(), &app);
+    Q_UNUSED(powerWatcher);
+
+    // Расширенный D-Bus интерфейс KYMusic для Plasmoid и внешнего управления
+    auto *kymusicDBusService = new KYMusicDBusService(&appController, &app);
+    Q_UNUSED(kymusicDBusService);
+
+    // Системный трей KDE Plasma (KStatusNotifierItem)
+    auto *trayController = new KdeTrayController(&appController, sleepTimerService, audioManager, &app);
 
     // Экспорт меню по D-Bus для Global Menu в панели KDE Plasma
     auto *menuManager = new KdeMenuManager(&appController, &authController, &app);
@@ -150,6 +174,16 @@ int main(int argc, char *argv[])
     engine.rootContext()->setContextProperty(
         "appController",
         &appController
+    );
+
+    engine.rootContext()->setContextProperty(
+        "sleepTimerService",
+        sleepTimerService
+    );
+
+    engine.rootContext()->setContextProperty(
+        "audioOutputManager",
+        audioManager
     );
 
     QObject::connect(

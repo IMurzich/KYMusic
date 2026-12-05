@@ -2,6 +2,7 @@
 #include <QCoreApplication>
 
 #include "../Core/AudioQualityController.h"
+#include "../Core/OfflineCacheService.h"
 #include "../MediaControls/MediaControlsFactory.h"
 #include "../Player/PlayerService.h"
 #include "../Player/StreamProxy.h"
@@ -248,6 +249,14 @@ Playback::Preloader *PlaybackController::preloader() const {
   return m_preloader;
 }
 
+OfflineCacheService *PlaybackController::offlineCacheService() const {
+  return m_offlineCacheService;
+}
+
+void PlaybackController::setOfflineCacheService(OfflineCacheService *service) {
+  m_offlineCacheService = service;
+}
+
 QString PlaybackController::currentCodec() const {
   return m_currentCodec;
 }
@@ -302,13 +311,27 @@ void PlaybackController::playTrack(const Track &track) {
     return;
   }
 
+  // Локальные треки пользователя
+  if (track.id.startsWith(QLatin1String("local:")) || track.url.startsWith(QLatin1String("file://"))) {
+    QString localPath = track.url;
+    if (localPath.startsWith(QLatin1String("file://"))) {
+      localPath = QUrl(localPath).toLocalFile();
+    }
+    if (!localPath.isEmpty() && QFile::exists(localPath)) {
+      playCachedFile(track, localPath);
+      updatePreloadWindow();
+      return;
+    }
+  }
+
   const QString quality = currentQuality();
 
   // Подмена цензурной версии: если включён censorBypass и для трека есть
   // нецензурная замена (и пользователь не выбрал «оригинал») — играем её
   // напрямую, не запрашивая стрим Яндекса.
   if (wouldReplaceForCensor(track)) {
-    const QString replacementUrl = m_censorService->replacementUrl(track.id);
+    const QString artistName = track.artists.isEmpty() ? QString() : track.artists.first().name;
+    const QString replacementUrl = m_censorService->replacementUrl(track.id, track.title, artistName);
 
     if (!replacementUrl.isEmpty()) {
       m_currentCodec.clear();
@@ -318,6 +341,21 @@ void PlaybackController::playTrack(const Track &track) {
       updatePreloadWindow();
       return;
     }
+  }
+
+  // Постоянный локальный офлайн-кэш пользователя
+  if (m_offlineCacheService != nullptr && m_offlineCacheService->isTrackCached(track.id)) {
+    const QString offlinePath = m_offlineCacheService->cachedTrackPath(track.id);
+    if (!offlinePath.isEmpty() && QFile::exists(offlinePath)) {
+      playCachedFile(track, offlinePath);
+      updatePreloadWindow();
+      return;
+    }
+  }
+
+  // Если включен режим «Только офлайн», не делаем сетевые запросы
+  if (m_offlineCacheService != nullptr && m_offlineCacheService->isOfflineMode()) {
+    return;
   }
 
   // Трек, который успел скачаться заранее, играет с диска: старт без
@@ -358,11 +396,11 @@ void PlaybackController::playFromSource(
   m_queueService->addTracks(tracks);
   m_queueService->setCurrentIndex(index);
 
-  if (!sourceTitle.isEmpty()) {
-    m_queueService->setSource(
-        sourceTitle,
-        sourceType);
-  }
+  const QString effectiveType = sourceType.isEmpty() ? QStringLiteral("playlist") : sourceType;
+  const QString effectiveTitle = sourceTitle.isEmpty()
+      ? (effectiveType == QStringLiteral("playlist") ? QStringLiteral("Плейлист") : effectiveType)
+      : sourceTitle;
+  m_queueService->setSource(effectiveTitle, effectiveType);
 
   playTrack(track);
 }
@@ -662,7 +700,8 @@ bool PlaybackController::wouldReplaceForCensor(const Track &track) const {
   if (!m_qualityController->censorBypass()) return false;
   if (m_qualityController->prefersOriginal(track.id)) return false;
 
-  return !m_censorService->replacementUrl(track.id).isEmpty();
+  const QString artistName = track.artists.isEmpty() ? QString() : track.artists.first().name;
+  return !m_censorService->replacementUrl(track.id, track.title, artistName).isEmpty();
 }
 
 void PlaybackController::checkCrossfade() {
@@ -735,7 +774,8 @@ void PlaybackController::requestCrossfadeStream(const Track &nextTrack) {
   // Заменённая версия играет с чужого адреса: поток берём сразу по ней,
   // у Яндекса такой трек не спрашиваем.
   if (wouldReplaceForCensor(nextTrack)) {
-    const QString replacementUrl = m_censorService->replacementUrl(nextTrack.id);
+    const QString artistName = nextTrack.artists.isEmpty() ? QString() : nextTrack.artists.first().name;
+    const QString replacementUrl = m_censorService->replacementUrl(nextTrack.id, nextTrack.title, artistName);
 
     if (!replacementUrl.isEmpty()) {
       startCrossfadeStream(nextTrack.id, replacementUrl);

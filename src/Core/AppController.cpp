@@ -24,9 +24,15 @@
 #include "../Yandex/Personal/YandexPersonal.h"
 #include "../Ynison/YnisonClient.h"
 #include "../Ynison/YnisonReporter.h"
+#include "AudiobookPodcastService.h"
+#include "KdeAudioOutputManager.h"
+#include "LocalMusicService.h"
+#include "OfflineCacheService.h"
 #include "PlayerAccentService.h"
+#include "SleepTimerService.h"
 
 #include <QClipboard>
+#include <QFile>
 #include <QGuiApplication>
 #include <QSettings>
 
@@ -105,6 +111,16 @@ AppController::AppController(YandexAuth *auth, AccountService *accountService, Q
   });
 
   m_statsController = new StatsController(this);
+
+  m_sleepTimerService = new SleepTimerService(m_playbackController, m_playerService, this);
+  m_audioOutputManager = new KdeAudioOutputManager(m_playbackController, m_playerService, this);
+  m_offlineCacheService = new OfflineCacheService(m_trackService, this);
+  m_playbackController->setOfflineCacheService(m_offlineCacheService);
+  m_audiobookPodcastService = new AudiobookPodcastService(m_playbackController, m_playerService, this);
+  m_localMusicService = new LocalMusicService(m_playbackController, this);
+
+  connect(m_playerService, &PlayerService::playbackRateChanged, this,
+          &AppController::playbackRateChanged);
 
   connectAccount();
   connectSearch();
@@ -267,6 +283,11 @@ void AppController::connectSearch() {
           });
 
   connect(m_searchController, &SearchController::albumClicked, this,
+          [this](const QString &albumId) {
+            loadAlbum(albumId);
+          });
+
+  connect(m_searchController, &SearchController::podcastClicked, this,
           [this](const QString &albumId) {
             loadAlbum(albumId);
           });
@@ -982,6 +1003,56 @@ PlaybackController *AppController::playbackController() const {
   return m_playbackController;
 }
 
+PlayerService *AppController::playerService() const {
+  return m_playerService;
+}
+
+OfflineCacheService *AppController::offlineCacheService() const {
+  return m_offlineCacheService;
+}
+
+AudiobookPodcastService *AppController::audiobookPodcastService() const {
+  return m_audiobookPodcastService;
+}
+
+LocalMusicService *AppController::localMusicService() const {
+  return m_localMusicService;
+}
+
+void AppController::playLocalTrack(int index) {
+  if (m_localMusicService) {
+    m_localMusicService->playLocalTrack(index);
+  }
+}
+
+SleepTimerService *AppController::sleepTimerService() const {
+  return m_sleepTimerService;
+}
+
+KdeAudioOutputManager *AppController::audioOutputManager() const {
+  return m_audioOutputManager;
+}
+
+qreal AppController::playbackRate() const {
+  return m_playerService ? m_playerService->playbackRate() : 1.0;
+}
+
+void AppController::setPlaybackRate(qreal rate) {
+  if (m_playerService) {
+    m_playerService->setPlaybackRate(rate);
+  }
+}
+
+void AppController::playOfflineTrack(const QString &trackId) {
+  if (!m_offlineCacheService) return;
+  const QString path = m_offlineCacheService->cachedTrackPath(trackId);
+  if (!path.isEmpty() && QFile::exists(path)) {
+    Track t;
+    t.id = trackId;
+    m_playbackController->playTrack(t);
+  }
+}
+
 bool AppController::isSearching() const {
   return m_searchController->isSearching();
 }
@@ -1187,6 +1258,36 @@ void AppController::downloadCurrentTrack() {
   m_downloadService->downloadCurrentTrack(track);
 }
 
+void AppController::addTrackNextInQueue(const QString &trackId, const QString &title,
+                                        const QString &artist, const QString &album,
+                                        const QString &coverUri, int durationMs) {
+  const QString id = trackId.trimmed();
+  if (id.isEmpty()) return;
+
+  Track track;
+  track.id = id;
+  track.title = title;
+  track.coverUri = coverUri;
+  track.durationMs = durationMs;
+
+  if (!artist.trimmed().isEmpty()) {
+    Artist trackArtist;
+    trackArtist.name = artist.trimmed();
+    track.artists.append(trackArtist);
+  }
+
+  if (!album.trimmed().isEmpty()) {
+    Album trackAlbum;
+    trackAlbum.title = album.trimmed();
+    track.albums.append(trackAlbum);
+  }
+
+  if (m_queueService) {
+    m_queueService->insertTrackNext(track);
+    emit statusChanged(tr("«%1» добавлен следующим в очередь").arg(title));
+  }
+}
+
 void AppController::downloadTrack(const QString &trackId, const QString &title,
                                   const QString &artist, const QString &album,
                                   const QString &coverUri, int durationMs) {
@@ -1228,13 +1329,19 @@ bool AppController::isTrackCached(const QString &trackId) const {
 void AppController::downloadPlaylistTracks() {
   if (!m_libraryController || !m_libraryController->playlistModel()) return;
   PlaylistModel *pm = m_libraryController->playlistModel();
+  QList<Track> tracks;
   for (int i = 0; i < pm->count(); ++i) {
     const Track t = pm->trackAt(i);
     if (!t.id.isEmpty()) {
+      tracks.append(t);
       const QString artistName = t.artists.isEmpty() ? QString() : t.artists.first().name;
       const QString albumTitle = t.albums.isEmpty() ? QString() : t.albums.first().title;
       downloadTrack(t.id, t.title, artistName, albumTitle, t.coverUri, t.durationMs);
     }
+  }
+  if (m_offlineCacheService && !tracks.isEmpty()) {
+    const QString plTitle = currentPlaylistTitle();
+    m_offlineCacheService->downloadPlaylist(plTitle, plTitle, currentPlaylistCoverUri(), tracks);
   }
 }
 
@@ -1254,13 +1361,20 @@ void AppController::downloadLikedTracks() {
 void AppController::downloadAlbumTracks() {
   if (!m_albumController || !m_albumController->albumModel()) return;
   AlbumModel *am = m_albumController->albumModel();
+  QList<Track> tracks;
   for (int i = 0; i < am->count(); ++i) {
     const Track t = am->trackAt(i);
     if (!t.id.isEmpty()) {
+      tracks.append(t);
       const QString artistName = t.artists.isEmpty() ? QString() : t.artists.first().name;
       const QString albumTitle = t.albums.isEmpty() ? QString() : t.albums.first().title;
       downloadTrack(t.id, t.title, artistName, albumTitle, t.coverUri, t.durationMs);
     }
+  }
+  if (m_offlineCacheService && !tracks.isEmpty()) {
+    const QString albId = tracks.first().albums.isEmpty() ? QString() : tracks.first().albums.first().id;
+    const QString albTitle = tracks.first().albums.isEmpty() ? QString() : tracks.first().albums.first().title;
+    m_offlineCacheService->downloadAlbum(albId, albTitle, tracks.first().coverUri, tracks);
   }
 }
 

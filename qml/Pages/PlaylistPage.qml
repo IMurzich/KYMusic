@@ -70,7 +70,13 @@ Item {
                     QQC2.ToolTip.visible: hovered
                     QQC2.ToolTip.text: qsTr("Действия с плейлистом")
                     visible: root.controller && root.controller.currentPlaylistKind > 0
-                    onClicked: playlistMenu.popup(mobileMoreBtn, 0, mobileMoreBtn.height)
+                    onClicked: {
+                        if (root.isMobile) {
+                            playlistSheet.open()
+                        } else {
+                            playlistMenu.popup(mobileMoreBtn, 0, mobileMoreBtn.height)
+                        }
+                    }
                 }
             }
 
@@ -393,6 +399,79 @@ Item {
             text: qsTr("Удалить плейлист")
             icon.name: "edit-delete"
             onTriggered: deleteConfirmDialog.open()
+        }
+    }
+
+    // Нативная нижняя шторка действий плейлиста для Plasma Mobile
+    Kirigami.OverlaySheet {
+        id: playlistSheet
+        parent: (typeof window !== "undefined" && window.overlay) ? window.overlay : root
+
+        header: RowLayout {
+            spacing: 12
+            Layout.fillWidth: true
+
+            Rectangle {
+                Layout.preferredWidth: 44
+                Layout.preferredHeight: 44
+                radius: 6
+                clip: true
+                color: AppTheme.panelSecondary
+
+                Image {
+                    anchors.fill: parent
+                    source: root.coverUri.length > 0 ? ("image://yandex/" + root.coverUri) : ""
+                    fillMode: Image.PreserveAspectCrop
+                }
+            }
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 2
+
+                Kirigami.Heading {
+                    Layout.fillWidth: true
+                    level: 3
+                    text: root.title
+                    elide: Text.ElideRight
+                }
+
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    text: qsTr("Плейлист • %1 треков").arg(root.trackCount)
+                    opacity: 0.7
+                    font.pixelSize: 12
+                }
+            }
+        }
+
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 4
+
+            QQC2.ItemDelegate {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 46
+                icon.name: "edit-rename"
+                text: qsTr("Переименовать плейлист")
+                onClicked: {
+                    playlistSheet.close()
+                    renameDialog.newName = root.controller.currentPlaylistTitle
+                    nameField.text = root.controller.currentPlaylistTitle
+                    renameDialog.open()
+                }
+            }
+
+            QQC2.ItemDelegate {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 46
+                icon.name: "edit-delete"
+                text: qsTr("Удалить плейлист")
+                onClicked: {
+                    playlistSheet.close()
+                    deleteConfirmDialog.open()
+                }
+            }
         }
     }
 

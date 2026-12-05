@@ -17,7 +17,7 @@ public:
 
   // URL нецензурной версии трека, или пустая строка, если такой нет.
   // Инициирует загрузку списка при первом вызове.
-  QString replacementUrl(const QString &trackId);
+  QString replacementUrl(const QString &trackId, const QString &title = {}, const QString &artist = {});
 
   // Список изменился (загрузился или обновился).
   Q_SIGNAL void listChanged();

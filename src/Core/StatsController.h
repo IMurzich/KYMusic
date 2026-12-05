@@ -19,17 +19,19 @@ class StatsController : public QObject {
   Q_OBJECT
 
   Q_PROPERTY(int totalPlays READ totalPlays NOTIFY statsChanged)
-  Q_PROPERTY(int totalPlayTimeMs READ totalPlayTimeMs NOTIFY statsChanged)
+  Q_PROPERTY(qint64 totalPlayTimeMs READ totalPlayTimeMs NOTIFY statsChanged)
   Q_PROPERTY(int trackCount READ trackCount NOTIFY statsChanged)
   Q_PROPERTY(int artistCount READ artistCount NOTIFY statsChanged)
+  Q_PROPERTY(QString firstRecordedDate READ firstRecordedDate NOTIFY statsChanged)
 
 public:
   explicit StatsController(QObject *parent = nullptr);
 
   int totalPlays() const;
-  int totalPlayTimeMs() const;
+  qint64 totalPlayTimeMs() const;
   int trackCount() const;
   int artistCount() const;
+  QString firstRecordedDate() const;
 
   // Записывает одно прослушивание трека.
   Q_INVOKABLE void recordPlay(const QString &trackId, const QString &title,
@@ -61,5 +63,6 @@ private:
   QVariantMap m_days;
 
   int m_totalPlays = 0;
-  int m_totalPlayTimeMs = 0;
+  qint64 m_totalPlayTimeMs = 0;
+  QString m_firstRecordedDate;
 };

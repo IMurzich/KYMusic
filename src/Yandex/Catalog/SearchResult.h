@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../../Models/PersonalPlaylist.h"
+#include "../../Models/Podcast.h"
 #include "../../Models/Track.h"
 #include <QList>
 #include <QString>
@@ -15,5 +16,6 @@ struct SearchResults {
   QList<Track> tracks;
   QList<Artist> artists;
   QList<Album> albums;
+  QList<Podcast> podcasts;
   QList<PersonalPlaylist> playlists;
 };

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QMutex>
 #include <QString>
 #include <QStringList>
 
@@ -26,6 +27,7 @@ public:
   int capacity() const;
 
 private:
+  mutable QMutex m_mutex;
   int m_capacity;
   QStringList m_lines;
 };

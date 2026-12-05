@@ -26,6 +26,11 @@
 #include "StatsController.h"
 #include "ThemeController.h"
 #include "UpdateController.h"
+#include "AudiobookPodcastService.h"
+#include "KdeAudioOutputManager.h"
+#include "LocalMusicService.h"
+#include "OfflineCacheService.h"
+#include "SleepTimerService.h"
 #include <QObject>
 #include <QString>
 #include <QVariantList>
@@ -101,6 +106,12 @@ class AppController : public QObject {
                  CONSTANT)
   Q_PROPERTY(AudioQualityController *audioQualityController READ audioQualityController CONSTANT)
   Q_PROPERTY(StatsController *statsController READ statsController CONSTANT)
+  Q_PROPERTY(OfflineCacheService *offlineCacheService READ offlineCacheService CONSTANT)
+  Q_PROPERTY(AudiobookPodcastService *audiobookPodcastService READ audiobookPodcastService CONSTANT)
+  Q_PROPERTY(LocalMusicService *localMusicService READ localMusicService CONSTANT)
+  Q_PROPERTY(SleepTimerService *sleepTimerService READ sleepTimerService CONSTANT)
+  Q_PROPERTY(KdeAudioOutputManager *audioOutputManager READ audioOutputManager CONSTANT)
+  Q_PROPERTY(qreal playbackRate READ playbackRate WRITE setPlaybackRate NOTIFY playbackRateChanged)
 
   Q_PROPERTY(QString currentPlaylistTitle READ currentPlaylistTitle NOTIFY currentPlaylistChanged)
   Q_PROPERTY(
@@ -210,6 +221,7 @@ public:
   Q_INVOKABLE void selectSearchArtist(int index);
   Q_INVOKABLE void selectSearchAlbum(int index);
   Q_INVOKABLE void selectSearchPlaylist(int index);
+  Q_INVOKABLE void selectSearchPodcast(int index);
   Q_INVOKABLE void loadMoreSearchResults();
   Q_INVOKABLE void selectSimilarTrack(int index);
   Q_INVOKABLE void playStatsTrack(int index);
@@ -266,6 +278,10 @@ public:
                                  const QString &artist, const QString &album,
                                  const QString &coverUri, int durationMs);
 
+  Q_INVOKABLE void addTrackNextInQueue(const QString &trackId, const QString &title,
+                                       const QString &artist, const QString &album,
+                                       const QString &coverUri, int durationMs);
+
   Q_INVOKABLE bool isTrackCached(const QString &trackId) const;
   Q_INVOKABLE void downloadPlaylistTracks();
   Q_INVOKABLE void downloadLikedTracks();
@@ -315,6 +331,18 @@ public:
   AudioQualityController *audioQualityController() const;
   StatsController *statsController() const;
   PlaybackController *playbackController() const;
+  PlayerService *playerService() const;
+  OfflineCacheService *offlineCacheService() const;
+  AudiobookPodcastService *audiobookPodcastService() const;
+  LocalMusicService *localMusicService() const;
+  SleepTimerService *sleepTimerService() const;
+  KdeAudioOutputManager *audioOutputManager() const;
+
+  qreal playbackRate() const;
+  Q_INVOKABLE void setPlaybackRate(qreal rate);
+
+  Q_INVOKABLE void playOfflineTrack(const QString &trackId);
+  Q_INVOKABLE void playLocalTrack(int index);
 
   bool isSearching() const;
   bool isPlaying() const;
@@ -387,6 +415,8 @@ public:
   float volume() const;
 
 signals:
+  void requestToggleMiniPlayer();
+  void requestShowMainWindow();
   void statusChanged(const QString &message);
   void settingsRequested();
   void artistPageRequested(const QString &artistId);
@@ -417,6 +447,7 @@ signals:
   void currentAlbumChanged();
   void currentArtistChanged();
   void currentTrackChanged();
+  void playbackRateChanged();
   void dislikesChanged();
 
   void accountChanged();
@@ -499,6 +530,11 @@ private:
   PlaybackSettingsController *m_playbackSettingsController = nullptr;
   DownloadService *m_downloadService = nullptr;
   StatsController *m_statsController = nullptr;
+  OfflineCacheService *m_offlineCacheService = nullptr;
+  AudiobookPodcastService *m_audiobookPodcastService = nullptr;
+  LocalMusicService *m_localMusicService = nullptr;
+  SleepTimerService *m_sleepTimerService = nullptr;
+  KdeAudioOutputManager *m_audioOutputManager = nullptr;
 
   YnisonClient *m_ynisonClient = nullptr;
   YnisonReporter *m_ynisonReporter = nullptr;

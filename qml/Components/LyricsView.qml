@@ -305,9 +305,13 @@ Item {
                                 Behavior on color { ColorAnimation { duration: 220; easing.type: Easing.OutCubic } }
                             }
 
-                            onClicked: {
-                                if (root.controller && root.controller.lyricsController) {
-                                    root.controller.lyricsController.seekToLine(deskLyricDel.index)
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    if (root.controller && root.controller.lyricsController) {
+                                        root.controller.lyricsController.seekToLine(deskLyricDel.index)
+                                    }
                                 }
                             }
                         }
@@ -741,6 +745,93 @@ Item {
                             }
                         }
                     }
+
+                    // Регулировка скорости воспроизведения (0.75x - 2.0x) для подкастов и аудиокниг
+                    QQC2.ToolButton {
+                        id: playbackRateBtn
+                        text: (root.controller && root.controller.playbackRate)
+                            ? (root.controller.playbackRate.toFixed(2).replace(/\.00$/, "").replace(/0$/, "") + "x")
+                            : "1x"
+                        QQC2.ToolTip.visible: hovered
+                        QQC2.ToolTip.text: qsTr("Скорость воспроизведения")
+                        onClicked: playbackRateMenu.popup()
+
+                        QQC2.Menu {
+                            id: playbackRateMenu
+                            title: qsTr("Скорость воспроизведения")
+
+                            Repeater {
+                                model: [0.75, 1.0, 1.25, 1.5, 1.75, 2.0]
+                                delegate: QQC2.MenuItem {
+                                    required property real modelData
+                                    text: modelData.toFixed(2).replace(/\.00$/, "").replace(/0$/, "") + "x"
+                                    checkable: true
+                                    autoExclusive: true
+                                    checked: root.controller && Math.abs(root.controller.playbackRate - modelData) < 0.05
+                                    onTriggered: {
+                                        if (root.controller) {
+                                            root.controller.setPlaybackRate(modelData)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Таймер сна
+                    QQC2.ToolButton {
+                        id: sleepTimerBtn
+                        icon.name: "chronometer"
+                        checkable: true
+                        checked: root.controller && root.controller.sleepTimerService && root.controller.sleepTimerService.isActive
+                        QQC2.ToolTip.visible: hovered
+                        QQC2.ToolTip.text: (root.controller && root.controller.sleepTimerService && root.controller.sleepTimerService.isActive)
+                            ? (qsTr("Таймер сна: ") + root.controller.sleepTimerService.statusText)
+                            : qsTr("Таймер сна")
+                        onClicked: sleepTimerMenu.popup()
+
+                        QQC2.Menu {
+                            id: sleepTimerMenu
+                            title: qsTr("Таймер сна")
+
+                            QQC2.MenuItem {
+                                text: qsTr("15 минут")
+                                checkable: true
+                                checked: root.controller && root.controller.sleepTimerService && root.controller.sleepTimerService.mode === 1
+                                onTriggered: if (root.controller && root.controller.sleepTimerService) root.controller.sleepTimerService.startTimer(15)
+                            }
+                            QQC2.MenuItem {
+                                text: qsTr("30 минут")
+                                checkable: true
+                                checked: root.controller && root.controller.sleepTimerService && root.controller.sleepTimerService.mode === 2
+                                onTriggered: if (root.controller && root.controller.sleepTimerService) root.controller.sleepTimerService.startTimer(30)
+                            }
+                            QQC2.MenuItem {
+                                text: qsTr("45 минут")
+                                checkable: true
+                                checked: root.controller && root.controller.sleepTimerService && root.controller.sleepTimerService.mode === 3
+                                onTriggered: if (root.controller && root.controller.sleepTimerService) root.controller.sleepTimerService.startTimer(45)
+                            }
+                            QQC2.MenuItem {
+                                text: qsTr("60 минут")
+                                checkable: true
+                                checked: root.controller && root.controller.sleepTimerService && root.controller.sleepTimerService.mode === 4
+                                onTriggered: if (root.controller && root.controller.sleepTimerService) root.controller.sleepTimerService.startTimer(60)
+                            }
+                            QQC2.MenuItem {
+                                text: qsTr("До конца трека / главы")
+                                checkable: true
+                                checked: root.controller && root.controller.sleepTimerService && root.controller.sleepTimerService.mode === 5
+                                onTriggered: if (root.controller && root.controller.sleepTimerService) root.controller.sleepTimerService.startEndOfTrackTimer()
+                            }
+                            QQC2.MenuSeparator {}
+                            QQC2.MenuItem {
+                                text: qsTr("Отключить таймер")
+                                enabled: root.controller && root.controller.sleepTimerService && root.controller.sleepTimerService.isActive
+                                onTriggered: if (root.controller && root.controller.sleepTimerService) root.controller.sleepTimerService.stopTimer()
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -934,6 +1025,18 @@ Item {
                             font.pixelSize: 48
                             visible: mobileCoverImage.status !== Image.Ready
                         }
+
+                        // Свайп вниз по обложке сворачивает полноэкранный плеер
+                        DragHandler {
+                            target: null
+                            xAxis.enabled: false
+                            yAxis.enabled: true
+                            onActiveChanged: {
+                                if (!active && translation.y > 35) {
+                                    root.requestClose()
+                                }
+                            }
+                        }
                     }
 
                     // Название трека и артист
@@ -1011,10 +1114,10 @@ Item {
                         }
                     }
 
-                    // Кнопки управления воспроизведением
+                    // Кнопки управления воспроизведением (ряд 1)
                     RowLayout {
                         Layout.alignment: Qt.AlignHCenter
-                        spacing: 6
+                        spacing: 10
 
                         QQC2.ToolButton {
                             icon.name: "media-playlist-shuffle"
@@ -1074,6 +1177,12 @@ Item {
                                 if (root.controller) root.controller.cycleRepeat()
                             }
                         }
+                    }
+
+                    // Дополнительные действия (ряд 2: лайк, дизлайк, скачать, скорость, таймер)
+                    RowLayout {
+                        Layout.alignment: Qt.AlignHCenter
+                        spacing: 12
 
                         QQC2.ToolButton {
                             icon.name: root.liked ? "starred-symbolic" : "non-starred-symbolic"
@@ -1089,12 +1198,109 @@ Item {
                         }
 
                         QQC2.ToolButton {
+                            icon.name: "dialog-cancel"
+                            checkable: true
+                            checked: root.disliked
+                            QQC2.ToolTip.visible: hovered
+                            QQC2.ToolTip.text: root.disliked ? qsTr("Убрать дизлайк") : qsTr("Не нравится")
+                            onClicked: {
+                                if (root.controller && String(root.controller.currentTrackId || "").length > 0) {
+                                    root.controller.toggleDislike(String(root.controller.currentTrackId), root.disliked)
+                                }
+                            }
+                        }
+
+                        QQC2.ToolButton {
                             icon.name: "download"
                             QQC2.ToolTip.visible: hovered
                             QQC2.ToolTip.text: qsTr("Скачать текущий трек")
                             onClicked: {
                                 if (root.controller) {
                                     root.controller.downloadCurrentTrack()
+                                }
+                            }
+                        }
+
+                        // Скорость воспроизведения на мобильном
+                        QQC2.ToolButton {
+                            text: (root.controller && root.controller.playbackRate)
+                                ? (root.controller.playbackRate.toFixed(2).replace(/\.00$/, "").replace(/0$/, "") + "x")
+                                : "1x"
+                            onClicked: mobilePlaybackRateMenu.popup()
+
+                            QQC2.Menu {
+                                id: mobilePlaybackRateMenu
+                                title: qsTr("Скорость воспроизведения")
+
+                                Repeater {
+                                    model: [0.75, 1.0, 1.25, 1.5, 1.75, 2.0]
+                                    delegate: QQC2.MenuItem {
+                                        required property real modelData
+                                        text: modelData.toFixed(2).replace(/\.00$/, "").replace(/0$/, "") + "x"
+                                        checkable: true
+                                        autoExclusive: true
+                                        checked: root.controller && Math.abs(root.controller.playbackRate - modelData) < 0.05
+                                        onTriggered: {
+                                            if (root.controller) {
+                                                root.controller.setPlaybackRate(modelData)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // Таймер сна на мобильном
+                        QQC2.ToolButton {
+                            icon.name: "chronometer"
+                            checkable: true
+                            checked: root.controller && root.controller.sleepTimerService && root.controller.sleepTimerService.isActive
+                            onClicked: mobileSleepTimerMenu.popup()
+
+                            QQC2.Menu {
+                                id: mobileSleepTimerMenu
+                                title: qsTr("Таймер сна")
+
+                                QQC2.MenuItem {
+                                    text: qsTr("15 минут")
+                                    checkable: true
+                                    autoExclusive: true
+                                    checked: root.controller && root.controller.sleepTimerService && root.controller.sleepTimerService.mode === 1
+                                    onTriggered: if (root.controller && root.controller.sleepTimerService) root.controller.sleepTimerService.startTimer(15)
+                                }
+                                QQC2.MenuItem {
+                                    text: qsTr("30 минут")
+                                    checkable: true
+                                    autoExclusive: true
+                                    checked: root.controller && root.controller.sleepTimerService && root.controller.sleepTimerService.mode === 2
+                                    onTriggered: if (root.controller && root.controller.sleepTimerService) root.controller.sleepTimerService.startTimer(30)
+                                }
+                                QQC2.MenuItem {
+                                    text: qsTr("45 минут")
+                                    checkable: true
+                                    autoExclusive: true
+                                    checked: root.controller && root.controller.sleepTimerService && root.controller.sleepTimerService.mode === 3
+                                    onTriggered: if (root.controller && root.controller.sleepTimerService) root.controller.sleepTimerService.startTimer(45)
+                                }
+                                QQC2.MenuItem {
+                                    text: qsTr("60 минут")
+                                    checkable: true
+                                    autoExclusive: true
+                                    checked: root.controller && root.controller.sleepTimerService && root.controller.sleepTimerService.mode === 4
+                                    onTriggered: if (root.controller && root.controller.sleepTimerService) root.controller.sleepTimerService.startTimer(60)
+                                }
+                                QQC2.MenuItem {
+                                    text: qsTr("До конца трека / главы")
+                                    checkable: true
+                                    autoExclusive: true
+                                    checked: root.controller && root.controller.sleepTimerService && root.controller.sleepTimerService.mode === 5
+                                    onTriggered: if (root.controller && root.controller.sleepTimerService) root.controller.sleepTimerService.startEndOfTrackTimer()
+                                }
+                                QQC2.MenuSeparator {}
+                                QQC2.MenuItem {
+                                    text: qsTr("Отключить таймер")
+                                    enabled: root.controller && root.controller.sleepTimerService && root.controller.sleepTimerService.isActive
+                                    onTriggered: if (root.controller && root.controller.sleepTimerService) root.controller.sleepTimerService.stopTimer()
                                 }
                             }
                         }
