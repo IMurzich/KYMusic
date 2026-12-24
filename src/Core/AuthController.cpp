@@ -80,7 +80,7 @@ void AuthController::loginWithToken(const QString &token) {
 }
 
 void AuthController::logout() {
-  m_auth->clearToken();
+  const bool storedCleared = m_auth->clearToken();
 
   m_account = Account{};
   const bool wasAuthenticated = m_authenticated;
@@ -88,6 +88,11 @@ void AuthController::logout() {
   emit accountChanged();
   if (wasAuthenticated != m_authenticated) {
     emit authenticatedChanged();
+  }
+
+  if (!storedCleared) {
+    emit errorOccurred(
+        QStringLiteral("Возможно, не удалось удалить сохранённый токен из системного хранилища"));
   }
 }
 

@@ -83,6 +83,51 @@ else()
     find_package(TagLib QUIET)
 endif()
 
+# Системное хранилище секретов: Keychain на macOS, DPAPI на Windows,
+# KWallet и libsecret на Linux. Определения и библиотеки нужны и
+# приложению, и тестам, которые компилируют SecretStore.cpp.
+add_library(kymusic_secret_backend INTERFACE)
+
+if(APPLE)
+    target_link_libraries(
+            kymusic_secret_backend
+            INTERFACE
+            "-framework Security"
+    )
+elseif(WIN32)
+    target_link_libraries(
+            kymusic_secret_backend
+            INTERFACE
+            crypt32
+    )
+elseif(UNIX AND NOT ANDROID)
+    find_package(PkgConfig QUIET)
+
+    if(PkgConfig_FOUND)
+        pkg_check_modules(LIBSECRET QUIET IMPORTED_TARGET libsecret-1)
+    endif()
+
+    if(LIBSECRET_FOUND)
+        target_link_libraries(kymusic_secret_backend INTERFACE PkgConfig::LIBSECRET)
+        target_compile_definitions(kymusic_secret_backend INTERFACE YAMUSIC_HAVE_LIBSECRET=1)
+        message(STATUS "libsecret найден: Secret Service доступен для хранения токена")
+    else()
+        message(STATUS "libsecret не найден: Secret Service будет недоступен")
+    endif()
+
+    if(KF6Wallet_FOUND)
+        target_link_libraries(kymusic_secret_backend INTERFACE KF6::Wallet)
+        target_compile_definitions(kymusic_secret_backend INTERFACE HAVE_KF6_WALLET=1)
+        message(STATUS "KF6Wallet найден: KWallet доступен для хранения токена")
+    else()
+        message(STATUS "KF6Wallet не найден: KWallet будет недоступен")
+    endif()
+
+    if(LIBSECRET_FOUND OR KF6Wallet_FOUND)
+        target_link_libraries(kymusic_secret_backend INTERFACE Qt6::DBus)
+    endif()
+endif()
+
 qt_standard_project_setup(REQUIRES 6.6)
 
 # =============================================================
@@ -221,6 +266,9 @@ set(
 
         # Crash (отчёты о падениях)
         src/Crash/CrashHandler.cpp
+
+        # Security (системное хранилище секретов)
+        src/Security/SecretStore.cpp
 
         # Player / playback
         src/Player/PlayerService.cpp
@@ -749,11 +797,6 @@ if(NOT ANDROID)
     )
     target_compile_definitions(appYaMusic PRIVATE HAVE_KF6_COLORSCHEME=1)
 
-    if(KF6Wallet_FOUND)
-        target_link_libraries(appYaMusic PRIVATE KF6::Wallet)
-        target_compile_definitions(appYaMusic PRIVATE HAVE_KF6_WALLET=1)
-    endif()
-
     if(KF6GlobalAccel_FOUND)
         target_link_libraries(appYaMusic PRIVATE KF6::GlobalAccel)
         target_compile_definitions(appYaMusic PRIVATE HAVE_KF6_GLOBALACCEL=1)
@@ -773,6 +816,12 @@ if(TagLib_FOUND)
     )
     target_compile_definitions(appYaMusic PRIVATE HAVE_TAGLIB=1)
 endif()
+
+target_link_libraries(
+        appYaMusic
+        PRIVATE
+        kymusic_secret_backend
+)
 
 # =============================================================
 # Platform-specific libraries
@@ -1140,6 +1189,90 @@ target_link_libraries(
 add_test(
         NAME stage3_services
         COMMAND tst_stage3_services
+)
+
+qt_add_executable(
+        tst_secret_store
+        tests/tst_secret_store.cpp
+        src/Security/SecretStore.cpp
+)
+
+set_target_properties(
+        tst_secret_store
+        PROPERTIES
+        MACOSX_BUNDLE FALSE
+        WIN32_EXECUTABLE FALSE
+)
+
+target_link_libraries(
+        tst_secret_store
+        PRIVATE
+        Qt6::Core
+        Qt6::Test
+        kymusic_secret_backend
+)
+
+add_test(
+        NAME secret_store
+        COMMAND tst_secret_store
+)
+
+qt_add_executable(
+        tst_token_storage
+        tests/tst_token_storage.cpp
+        src/Yandex/Auth/YandexTokenStorage.cpp
+        src/Security/SecretStore.cpp
+)
+
+set_target_properties(
+        tst_token_storage
+        PROPERTIES
+        MACOSX_BUNDLE FALSE
+        WIN32_EXECUTABLE FALSE
+)
+
+target_link_libraries(
+        tst_token_storage
+        PRIVATE
+        Qt6::Core
+        Qt6::Test
+        kymusic_secret_backend
+)
+
+add_test(
+        NAME token_storage
+        COMMAND tst_token_storage
+)
+
+qt_add_executable(
+        tst_url_security
+        tests/tst_url_security.cpp
+        src/Yandex/YandexClient.cpp
+        src/Yandex/AccountParser.cpp
+        src/Yandex/Catalog/SearchParser.cpp
+        src/Yandex/Parsers.cpp
+        src/Ynison/YnisonClient.cpp
+        src/Ynison/WebSocketClient.cpp
+)
+
+set_target_properties(
+        tst_url_security
+        PROPERTIES
+        MACOSX_BUNDLE FALSE
+        WIN32_EXECUTABLE FALSE
+)
+
+target_link_libraries(
+        tst_url_security
+        PRIVATE
+        Qt6::Core
+        Qt6::Network
+        Qt6::Test
+)
+
+add_test(
+        NAME url_security
+        COMMAND tst_url_security
 )
 
 endif()

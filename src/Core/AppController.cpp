@@ -1474,7 +1474,8 @@ void AppController::logout() {
   if (m_ynisonClient) {
     m_ynisonClient->disconnectFromYnison();
   }
-  if (m_auth) {
-    m_auth->clearToken();
+  if (m_auth && m_auth->isAuthenticated() && !m_auth->clearToken()) {
+    emit statusChanged(
+        QStringLiteral("Возможно, не удалось удалить сохранённый токен из системного хранилища"));
   }
 }
