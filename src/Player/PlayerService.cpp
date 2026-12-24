@@ -320,6 +320,8 @@ void PlayerService::resume() {
 }
 
 void PlayerService::stop() {
+  const bool wasFading = m_fading;
+
   m_fadeTimer.stop();
   m_fading = false;
   m_fadeElapsedMs = 0;
@@ -330,6 +332,8 @@ void PlayerService::stop() {
   m_sourceDevice.clear();
   m_secondSourceDevice.clear();
   applyVolume();
+
+  if (wasFading) emit crossfadeCancelled();
 }
 
 void PlayerService::clearSources() {
@@ -345,6 +349,8 @@ void PlayerService::clearSources() {
 }
 
 void PlayerService::repeatCurrentTrack() {
+  const bool wasFading = m_fading;
+
   m_fadeTimer.stop();
   m_fading = false;
   m_fadeElapsedMs = 0;
@@ -356,6 +362,9 @@ void PlayerService::repeatCurrentTrack() {
   }
   player.setPosition(0);
   applyVolume();
+
+  if (wasFading) emit crossfadeCancelled();
+
   player.play();
   emit playbackStarted();
 }
@@ -469,6 +478,8 @@ void PlayerService::cancelFade() {
   // Переход прервали (например, выбрали другой трек) — уходящий гасим сразу.
   stopVoice(m_fadeFromSecond, true);
   applyVolume();
+
+  emit crossfadeCancelled();
 }
 
 void PlayerService::stopVoice(bool second, bool clearSource) {

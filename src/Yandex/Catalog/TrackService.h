@@ -66,6 +66,11 @@ signals:
 
   void streamUrlReceived(const QString &trackId, const QString &url);
 
+  // Не удалось получить URL потока для воспроизведения. В отличие от
+  // общего errorOccurred относится только к этому запросу, поэтому
+  // ошибка предзагрузки чужого трека не путается с ошибкой текущего.
+  void streamError(const QString &trackId, const QString &message);
+
   // Актуальный кодек и битрейт полученного стрима (для отображения
   // качества при воспроизведении; пустые поля — если не определено).
   void streamQualityReceived(
@@ -96,17 +101,21 @@ private:
   void resolveStream(
       const QString &trackId,
       const TrackStreamInfo &stream,
-      const std::function<void(const QString &url)> &onResolved = {});
+      const std::function<void(const QString &url)> &onResolved = {},
+      const std::function<void(const QString &message)> &onError = {});
 
   // Общая логика запроса /download-info: выбирает лучший
   // стрим по выбранному кодеку/битрейту и резолвит подписанный
   // URL. onResolved(url, codec, bitrateKbps); preferredCodec —
-  // если непустой, берётся именно он.
+  // если непустой, берётся именно он. onError получает текст
+  // ошибки: стрим отдаёт её сигналом streamError, скачивание —
+  // общим errorOccurred.
   void requestDownloadInfo(
       const QString &trackId,
       const QString &preferredCodec,
       const std::function<void(const QString &url, const QString &codec, int bitrateKbps)>
-          &onResolved);
+          &onResolved,
+      const std::function<void(const QString &message)> &onError);
 
   void parseLrc(const QString &lrcText, TrackSupplementary &out) const;
 

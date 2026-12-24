@@ -79,6 +79,9 @@ void TrackService::loadStreamInfo(
           int bitrateKbps) {
         emit streamUrlReceived(trimmedTrackId, url);
         emit streamQualityReceived(trimmedTrackId, codec, bitrateKbps);
+      },
+      [this, trimmedTrackId](const QString &message) {
+        emit streamError(trimmedTrackId, message);
       });
 }
 
@@ -100,6 +103,9 @@ void TrackService::loadDownloadUrl(
             trimmedTrackId,
             url,
             codec);
+      },
+      [this](const QString &message) {
+        emit errorOccurred(message);
       });
 }
 
@@ -111,10 +117,17 @@ void TrackService::requestDownloadInfo(
     const QString &trackId,
     const QString &preferredCodec,
     const std::function<void(const QString &url, const QString &codec, int bitrateKbps)>
-        &onResolved) {
+        &onResolved,
+    const std::function<void(const QString &message)> &onError) {
+  // Захватываем по значению: сам fail копируется в асинхронную лямбду
+  // ответа сети и переживает вызов этой функции.
+  const auto fail = [onError](const QString &message) {
+    if (onError)
+      onError(message);
+  };
+
   if (!ensureAuthenticated()) {
-    emit errorOccurred(
-        "Токен Яндекс Музыки не установлен");
+    fail("Токен Яндекс Музыки не установлен");
     return;
   }
 
@@ -122,7 +135,7 @@ void TrackService::requestDownloadInfo(
       cleanTrackId(trackId);
 
   if (trimmedTrackId.isEmpty()) {
-    emit errorOccurred("Track ID is empty");
+    fail("Track ID is empty");
     return;
   }
 
@@ -138,14 +151,13 @@ void TrackService::requestDownloadInfo(
       reply,
       &QNetworkReply::finished,
       this,
-      [this, reply, trimmedTrackId, preferredCodec, onResolved]() {
+      [this, reply, trimmedTrackId, preferredCodec, onResolved, fail]() {
         const QByteArray data =
             reply->readAll();
 
         if (reply->error() !=
             QNetworkReply::NoError) {
-          emit errorOccurred(
-              reply->errorString());
+          fail(reply->errorString());
 
           reply->deleteLater();
           return;
@@ -161,8 +173,7 @@ void TrackService::requestDownloadInfo(
         if (parseError.error !=
                 QJsonParseError::NoError ||
             !document.isObject()) {
-          emit errorOccurred(
-              "Invalid stream information response");
+          fail("Invalid stream information response");
 
           reply->deleteLater();
           return;
@@ -175,8 +186,7 @@ void TrackService::requestDownloadInfo(
             root.value("result").toArray();
 
         if (result.isEmpty()) {
-          emit errorOccurred(
-              "No streaming variants available");
+          fail("No streaming variants available");
 
           reply->deleteLater();
           return;
@@ -213,8 +223,7 @@ void TrackService::requestDownloadInfo(
         }
 
         if (streams.isEmpty()) {
-          emit errorOccurred(
-              "No valid streaming variants available");
+          fail("No valid streaming variants available");
 
           reply->deleteLater();
           return;
@@ -245,8 +254,7 @@ void TrackService::requestDownloadInfo(
         }
 
         if (bestStream.downloadInfoUrl.isEmpty()) {
-          emit errorOccurred(
-              "Unable to select streaming variant");
+          fail("Unable to select streaming variant");
 
           reply->deleteLater();
           return;
@@ -259,7 +267,8 @@ void TrackService::requestDownloadInfo(
                 const QString &url) {
               if (onResolved)
                 onResolved(url, bestStream.codec, bestStream.bitrateInKbps);
-            });
+            },
+            fail);
 
         reply->deleteLater();
       });
@@ -299,10 +308,17 @@ TrackStreamInfo TrackService::selectBestStream(
 void TrackService::resolveStream(
     const QString &trackId,
     const TrackStreamInfo &stream,
-    const std::function<void(const QString &url)> &onResolved) {
+    const std::function<void(const QString &url)> &onResolved,
+    const std::function<void(const QString &message)> &onError) {
+  // Захватываем по значению: сам fail копируется в асинхронную лямбду
+  // ответа сети и переживает вызов этой функции.
+  const auto fail = [onError](const QString &message) {
+    if (onError)
+      onError(message);
+  };
+
   if (stream.downloadInfoUrl.isEmpty()) {
-    emit errorOccurred(
-        "Download info URL is empty");
+    fail("Download info URL is empty");
     return;
   }
 
@@ -323,7 +339,7 @@ void TrackService::resolveStream(
 
   if (reply == nullptr) {
     qWarning() << "Отклонён адрес download-info с недоверенным хостом";
-    emit errorOccurred(QStringLiteral("Недопустимый адрес download-info"));
+    fail(QStringLiteral("Недопустимый адрес download-info"));
     return;
   }
 
@@ -331,22 +347,20 @@ void TrackService::resolveStream(
       reply,
       &QNetworkReply::finished,
       this,
-      [this, reply, trackId, onResolved]() {
+      [this, reply, trackId, onResolved, fail]() {
         const QByteArray data =
             reply->readAll();
 
         if (reply->error() !=
             QNetworkReply::NoError) {
-          emit errorOccurred(
-              reply->errorString());
+          fail(reply->errorString());
 
           reply->deleteLater();
           return;
         }
 
         if (data.isEmpty()) {
-          emit errorOccurred(
-              "Empty download-info response");
+          fail("Empty download-info response");
 
           reply->deleteLater();
           return;
@@ -380,8 +394,7 @@ void TrackService::resolveStream(
         }
 
         if (xml.hasError()) {
-          emit errorOccurred(
-              "Invalid download-info XML");
+          fail("Invalid download-info XML");
 
           reply->deleteLater();
           return;
@@ -396,8 +409,7 @@ void TrackService::resolveStream(
             path.isEmpty() ||
             ts.isEmpty() ||
             signature.isEmpty()) {
-          emit errorOccurred(
-              "Incomplete download-info response");
+          fail("Incomplete download-info response");
 
           reply->deleteLater();
           return;
@@ -430,10 +442,9 @@ void TrackService::resolveStream(
                 .arg(ts)
                 .arg(path);
 
-        emit streamUrlReceived(
-            trackId,
-            streamUrl);
-
+        // URL наружу отдаёт вызывающий через onResolved: только он знает
+        // исходный id трека и какому сигналу его вернуть (стрим или
+        // скачивание).
         if (onResolved)
           onResolved(streamUrl);
 

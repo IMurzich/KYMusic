@@ -46,18 +46,19 @@ Preloader::Preloader(TrackCache *cache, TrackService *trackService, QObject *par
             m_bitrate = bitrateKbps;
           });
 
-  // Ошибку запроса URL TrackService не связывает с конкретным треком, а
-  // запрос здесь всегда один: если он ждал ответа — виноват он. Ошибки
-  // воспроизведения сюда тоже попадают, но худшее, что будет, — этот
-  // трек не попадёт в кэш.
-  connect(m_trackService, &TrackService::errorOccurred, this, [this](const QString &) {
-    if (m_resolvingTrackId.isEmpty()) return;
+  // Ошибку потока TrackService сообщает вместе с id трека: если ответ
+  // ждал именно этот запрос URL — трек не попадёт в кэш и заиграет
+  // стримом. Ошибки соседних запросов предзагрузку не сбрасывают.
+  connect(m_trackService, &TrackService::streamError, this,
+          [this](const QString &trackId, const QString &) {
+            if (m_resolvingTrackId.isEmpty()) return;
+            if (trackId != m_resolvingTrackId) return;
 
-    const QString trackId = m_resolvingTrackId;
-    m_resolvingTrackId.clear();
-    markFailed(trackId);
-    step();
-  });
+            const QString id = m_resolvingTrackId;
+            m_resolvingTrackId.clear();
+            markFailed(id);
+            step();
+          });
 }
 
 void Preloader::setEnabled(bool enabled) {

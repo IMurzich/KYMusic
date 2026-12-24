@@ -96,6 +96,10 @@ signals:
   // Переход закончился: уходящий голос остановлен.
   void crossfadeFinished();
 
+  // Переход прерван (выбран другой трек, повтор или остановка): уходящий
+  // голос погашен досрочно, crossfadeFinished не будет.
+  void crossfadeCancelled();
+
 private:
   void applyVolume();
   void applyAudioOutput();

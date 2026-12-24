@@ -111,6 +111,13 @@ PlaybackController::PlaybackController(
     retireProxy(m_fadingProxy);
   });
 
+  // Переход прервали досрочно: голос уходящего уже погашен, и дальше
+  // статус воспроизведения снова определяет состояние плеера.
+  connect(m_playerService, &PlayerService::crossfadeCancelled, this, [this]() {
+    m_crossfading = false;
+    retireProxy(m_fadingProxy);
+  });
+
   connect(
       m_playerService,
       &PlayerService::playbackStarted,
@@ -197,9 +204,19 @@ PlaybackController::PlaybackController(
 
   connect(
       m_trackService,
-      &TrackService::errorOccurred,
+      &TrackService::streamError,
       this,
-      [this](const QString &message) {
+      [this](const QString &trackId, const QString &message) {
+        // Ошибка URL следующего трека (кроссфейд или предзагрузка) не
+        // относится к играющему: переход просто не состоится.
+        if (trackId.isEmpty() || trackId != m_currentTrack.id) {
+          return;
+        }
+        // Ждём URL только пока трек загружается: запоздавшая ошибка
+        // уже играющего трека его не останавливает.
+        if (m_state != Loading) {
+          return;
+        }
         setState(Error);
         emit playbackError(message);
       });
@@ -313,6 +330,7 @@ void PlaybackController::playTrackInternal(const Track &track, qint64 startPosit
   }
 
   abortStreamProxy();
+  m_crossfading = false;
 
   m_currentTrack = track;
   m_currentCodec.clear();
