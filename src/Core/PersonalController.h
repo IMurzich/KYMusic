@@ -139,6 +139,12 @@ private:
 
   void handleMyWaveReceived(const QList<Track> &tracks, const QString &batchId);
 
+  // Запрашивает у ротора следующую партию. continuePlayback = true только
+  // при естественном конце партии: по приходе треков волна продолжит
+  // воспроизведение со следующего трека. Прокрутка списка догружает
+  // треки без переключения текущего.
+  void requestMoreMyWave(bool continuePlayback);
+
   void startMyWaveQueue(int index);
 
   void appendMyWaveTracksToQueue(const QList<Track> &tracks);

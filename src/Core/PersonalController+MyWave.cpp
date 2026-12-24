@@ -56,7 +56,16 @@ void PersonalController::loadMyWave() {
 }
 
 void PersonalController::loadMoreMyWave() {
+  requestMoreMyWave(false);
+}
+
+void PersonalController::requestMoreMyWave(bool continuePlayback) {
   if (m_loadingMyWave || m_loadingMoreMyWave) {
+    // Партия уже в пути. Если её попросил конец очереди, при приходе
+    // треков воспроизведение нужно продолжить.
+    if (continuePlayback) {
+      m_waitingForMoreMyWave = true;
+    }
     return;
   }
 
@@ -69,7 +78,7 @@ void PersonalController::loadMoreMyWave() {
 
   m_loadingMoreMyWave = true;
   emit loadingMoreMyWaveChanged();
-  m_waitingForMoreMyWave = true;
+  m_waitingForMoreMyWave = continuePlayback;
   emit statusChanged("Загрузка следующей части моей волны...");
   m_yandexPersonal->loadMoreMyWave(lastTrack.id);
 }
@@ -323,8 +332,7 @@ void PersonalController::handleMyWavePlaybackFinished() {
     return;
   }
 
-  m_waitingForMoreMyWave = true;
-  loadMoreMyWave();
+  requestMoreMyWave(true);
 }
 
 QString PersonalController::batchIdForTrack(const QString &trackId) const {
