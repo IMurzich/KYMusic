@@ -244,17 +244,21 @@ void StationsController::playStation(const QString &type, const QString &tag,
 
   if (!m_trackWave && m_stationType == stationType && m_stationTag == stationTag &&
       isStationActive()) {
-    const PlaybackController::PlaybackState state = m_playbackController->state();
-    if (state == PlaybackController::Paused) {
-      m_playbackController->resume();
-    } else if (state == PlaybackController::Stopped ||
-               state == PlaybackController::Idle) {
-      m_playbackController->playQueue();
-    }
+    resumeActiveStationPlayback();
     return;
   }
 
   selectStation(stationType, stationTag, title);
+}
+
+void StationsController::resumeActiveStationPlayback() {
+  const PlaybackController::PlaybackState state = m_playbackController->state();
+  if (state == PlaybackController::Paused) {
+    m_playbackController->resume();
+  } else if (state == PlaybackController::Stopped || state == PlaybackController::Idle ||
+             state == PlaybackController::Error) {
+    m_playbackController->playQueue();
+  }
 }
 
 void StationsController::startTrackWave(const QString &trackId, const QString &title) {
@@ -267,7 +271,11 @@ void StationsController::startTrackWave(const QString &trackId, const QString &t
 
   // Уже играющая волна по тому же треку не пересоздаётся.
   if (m_trackWave && m_trackWaveSeedId == id) {
-    if (m_stationLoading || isStationActive()) {
+    if (m_stationLoading) {
+      return;
+    }
+    if (isStationActive()) {
+      resumeActiveStationPlayback();
       return;
     }
   }
@@ -434,7 +442,7 @@ bool StationsController::isStationActive() const {
     return false;
   }
 
-  return queue->sourceTitle() == sourceLabel();
+  return queue->count() > 0 && queue->sourceTitle() == sourceLabel();
 }
 
 void StationsController::reportStationSkip() {

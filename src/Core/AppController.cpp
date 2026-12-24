@@ -1390,7 +1390,7 @@ void AppController::startPlaylistWave(const QString &uid, int kind, const QStrin
       }
     }
     const QString tag = QStringLiteral("%1_%2").arg(effectiveUid).arg(kind);
-    m_stationsController->selectStation(QStringLiteral("playlist"), tag, title.isEmpty() ? QStringLiteral("Моя волна по плейлисту") : title);
+    m_stationsController->playStation(QStringLiteral("playlist"), tag, title.isEmpty() ? QStringLiteral("Моя волна по плейлисту") : title);
   }
 }
 
