@@ -9,6 +9,8 @@ Item {
 
     property var controller: null
 
+    signal stationPageRequested(string stationType, string stationTag, string title)
+
     readonly property bool fillHeight: true
 
     width: parent ? parent.width : 0
@@ -286,13 +288,11 @@ Item {
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
                             onClicked: {
-                                if (root.stationsController) {
-                                    root.stationsController.selectStation(
-                                        cardItem.modelData.type,
-                                        cardItem.modelData.tag,
-                                        cardItem.modelData.title
-                                    )
-                                }
+                                root.stationPageRequested(
+                                    String(cardItem.modelData.type || ""),
+                                    String(cardItem.modelData.tag || ""),
+                                    String(cardItem.modelData.title || "Станция")
+                                )
                             }
                         }
                     }

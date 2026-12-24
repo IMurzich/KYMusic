@@ -14,6 +14,11 @@ StationsController::StationsController(StationService *stationService,
   Q_ASSERT(m_playbackController != nullptr);
   Q_ASSERT(m_playerService != nullptr);
 
+  // Активность станции зависит от источника очереди, поэтому её
+  // привязки в QML должны обновляться вместе с очередью.
+  connect(m_playbackController->queueService(), &QueueService::queueChanged, this,
+          &StationsController::activeStationChanged);
+
   connect(m_stationService, &StationService::stationsReceived, this,
           [this](const QList<Station> &stations) {
             m_loading = false;
@@ -26,6 +31,7 @@ StationsController::StationsController(StationService *stationService,
             m_stationLoading = false;
             m_stationActive = true;
             emit stationLoadingChanged();
+            emit activeStationChanged();
             QueueService *queue = m_playbackController->queueService();
             queue->clear();
             queue->clearSource();
@@ -53,12 +59,13 @@ StationsController::StationsController(StationService *stationService,
             m_stationLoading = false;
             emit loadingChanged();
             emit stationLoadingChanged();
+            emit activeStationChanged();
             emit statusChanged(message);
           });
 
   // Фидбек ротора: trackStarted / trackFinished по границам трека.
   connect(m_playerService, &PlayerService::playbackStarted, this, [this]() {
-    if (!m_stationActive || !isStationSource()) return;
+    if (!isStationActive()) return;
     if (m_currentStationTrackId.isEmpty()) return;
     if (m_stationTrackStarted) return;
     m_stationTrackStarted = true;
@@ -66,7 +73,7 @@ StationsController::StationsController(StationService *stationService,
   });
 
   connect(m_playbackController, &PlaybackController::currentTrackChanged, this, [this]() {
-    if (!m_stationActive || !isStationSource()) return;
+    if (!isStationActive()) return;
     const Track current = m_playbackController->queueService()->currentTrack();
     if (current.id.isEmpty()) return;
     if (m_currentStationTrackId == current.id) return;
@@ -75,7 +82,7 @@ StationsController::StationsController(StationService *stationService,
   });
 
   connect(m_playerService, &PlayerService::playbackFinished, this, [this]() {
-    if (!m_stationActive || !isStationSource()) return;
+    if (!isStationActive()) return;
     const QString finishedId = m_currentStationTrackId;
     const bool wasStarted = m_stationTrackStarted;
     const qint64 playedSeconds = m_playerService->position() / 1000;
@@ -204,14 +211,50 @@ void StationsController::selectStation(const QString &type, const QString &tag,
     return;
   }
 
+  // Повторное открытие той же станции не создаёт новую сессию ротора:
+  // очередь, позиция и уже полученные треки сохраняются.
+  if (!m_trackWave && m_stationType == stationType && m_stationTag == stationTag) {
+    if (m_stationLoading || isStationActive()) {
+      return;
+    }
+  }
+
   m_stationActive = false;
   m_stationLoading = true;
+  m_stationType = stationType;
+  m_stationTag = stationTag;
   m_stationTitle = title;
   m_trackWave = false;
   m_trackWaveSeedId.clear();
+  m_tracksModel->clear();
+  emit activeStationChanged();
   emit stationLoadingChanged();
   emit statusChanged(QStringLiteral("Запуск станции: %1").arg(title));
   m_stationService->startStationSession(stationType, stationTag);
+}
+
+void StationsController::playStation(const QString &type, const QString &tag,
+                                     const QString &title) {
+  const QString stationType = type.trimmed();
+  const QString stationTag = tag.trimmed();
+
+  if (stationType.isEmpty() || stationTag.isEmpty()) {
+    return;
+  }
+
+  if (!m_trackWave && m_stationType == stationType && m_stationTag == stationTag &&
+      isStationActive()) {
+    const PlaybackController::PlaybackState state = m_playbackController->state();
+    if (state == PlaybackController::Paused) {
+      m_playbackController->resume();
+    } else if (state == PlaybackController::Stopped ||
+               state == PlaybackController::Idle) {
+      m_playbackController->playQueue();
+    }
+    return;
+  }
+
+  selectStation(stationType, stationTag, title);
 }
 
 void StationsController::startTrackWave(const QString &trackId, const QString &title) {
@@ -222,11 +265,22 @@ void StationsController::startTrackWave(const QString &trackId, const QString &t
     return;
   }
 
+  // Уже играющая волна по тому же треку не пересоздаётся.
+  if (m_trackWave && m_trackWaveSeedId == id) {
+    if (m_stationLoading || isStationActive()) {
+      return;
+    }
+  }
+
   m_stationActive = false;
   m_stationLoading = true;
+  m_stationType.clear();
+  m_stationTag.clear();
   m_trackWave = true;
   m_trackWaveSeedId = id;
   m_stationTitle = title.trimmed();
+  m_tracksModel->clear();
+  emit activeStationChanged();
   emit stationLoadingChanged();
   emit statusChanged(QStringLiteral("Запуск волны по треку: %1").arg(m_stationTitle));
   m_stationService->startTrackWaveSession(id);
@@ -319,7 +373,7 @@ void StationsController::tryAdvanceStation() {
 }
 
 void StationsController::handleStationPlaylistExhausted() {
-  if (!m_stationActive) {
+  if (!isStationActive()) {
     return;
   }
 
@@ -335,6 +389,7 @@ void StationsController::handleStationPlaylistExhausted() {
 
   if (m_queueTokens.isEmpty()) {
     m_stationActive = false;
+    emit activeStationChanged();
     emit statusChanged("Станция не дала треков");
     return;
   }
@@ -357,12 +412,33 @@ bool StationsController::stationLoading() const {
   return m_stationLoading;
 }
 
+QString StationsController::activeStationType() const {
+  return m_stationType;
+}
+
+QString StationsController::activeStationTag() const {
+  return m_stationTag;
+}
+
+QString StationsController::activeStationTitle() const {
+  return m_stationTitle;
+}
+
 bool StationsController::isStationActive() const {
-  return m_stationActive;
+  if (!m_stationActive) {
+    return false;
+  }
+
+  QueueService *queue = m_playbackController->queueService();
+  if (queue == nullptr || !isStationSource()) {
+    return false;
+  }
+
+  return queue->sourceTitle() == sourceLabel();
 }
 
 void StationsController::reportStationSkip() {
-  if (!m_stationActive) return;
+  if (!isStationActive()) return;
   const QString id = m_currentStationTrackId;
   if (id.isEmpty()) return;
   const qint64 playedSeconds = m_playerService ? m_playerService->position() / 1000 : 0;
@@ -370,14 +446,14 @@ void StationsController::reportStationSkip() {
 }
 
 void StationsController::reportStationLikeChanged(const QString &trackId, bool liked) {
-  if (!m_stationActive) return;
+  if (!isStationActive()) return;
   const QString id = trackId.trimmed();
   if (id.isEmpty()) return;
   m_stationService->sendStationFeedback(liked ? "like" : "unlike", id, 0);
 }
 
 void StationsController::reportStationDislike(const QString &trackId, bool disliked) {
-  if (!m_stationActive) return;
+  if (!isStationActive()) return;
   const QString id = trackId.trimmed();
   if (id.isEmpty()) return;
   m_stationService->sendStationFeedback(disliked ? "dislike" : "undislike", id, 0);
@@ -388,15 +464,11 @@ GenreStationModel *StationsController::tracksModel() const {
 }
 
 void StationsController::selectStationTrack(int index) {
-  if (!m_stationActive) {
+  if (!isStationActive()) {
     return;
   }
 
   QueueService *queue = m_playbackController->queueService();
-
-  if (!isStationSource()) {
-    return;
-  }
 
   const QList<Track> tracks = m_tracksModel->tracks();
 

@@ -920,6 +920,13 @@ Kirigami.ApplicationWindow {
 
         controller: appController
 
+        onStationOpenRequested: function(stationType, stationTag, title) {
+            window.activeOverlay = window.overlayNone
+            if (typeof mainLayout !== "undefined") {
+                mainLayout.openStationPage(stationType, stationTag, title)
+            }
+        }
+
         onClosed: window.activeOverlay = window.overlayNone
     }
 

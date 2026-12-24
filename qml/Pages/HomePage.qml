@@ -90,7 +90,7 @@ Item {
         const tag = separator > 0 ? station.substring(separator + 1) : station
 
         if (type.length > 0 && tag.length > 0) {
-            root.stationsController.selectStation(type, tag, item.title || "Волна")
+            root.stationsController.playStation(type, tag, item.title || "Волна")
             return
         }
 

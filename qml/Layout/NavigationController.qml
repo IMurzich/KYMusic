@@ -106,6 +106,20 @@ Item {
             return
         }
 
+        // На странице станции другая станция заменяет текущую без
+        // дублирования станций в истории, а та же — просто остаётся открытой.
+        if (root.currentPageType === "station") {
+            const sameStation = root.currentStationType === type && root.currentStationTag === tag
+            root.currentStationType = type
+            root.currentStationTag = tag
+            root.currentDetailId = type + ":" + tag
+            root.currentGenreTitle = title || (sameStation ? root.currentGenreTitle : "Станция")
+            if (!sameStation) {
+                root.requestPageLoad()
+            }
+            return
+        }
+
         root.navigationStack = root.navigationStack.concat([{
             type: root.currentPageType,
             section: root.currentSection,

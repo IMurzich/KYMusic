@@ -34,6 +34,12 @@ Item {
     readonly property string contextType:
         navigationController.contextTypeForCurrentPage()
 
+    readonly property var stationsController:
+        root.controller !== null && root.controller !== undefined &&
+        root.controller.stationsController !== undefined
+            ? root.controller.stationsController
+            : null
+
     NavigationController {
         id: navigationController
         controller: root.controller
@@ -51,6 +57,10 @@ Item {
 
     function selectSection(section) {
         navigationController.selectSection(section)
+    }
+
+    function openStationPage(stationType, stationTag, title) {
+        navigationController.openStationPage(stationType, stationTag, title)
     }
 
     function openMenu(targetItem) {
@@ -95,9 +105,24 @@ Item {
         width: root.effectiveSidebarVisible ? sidebar.implicitWidth : 0
 
         currentSection: root.currentSection
+        stationActive: root.stationsController !== null ? root.stationsController.stationActive : false
+        stationPageActive: root.currentPageType === "station"
+        activeStationType: root.stationsController !== null ? root.stationsController.activeStationType : ""
+        activeStationTag: root.stationsController !== null ? root.stationsController.activeStationTag : ""
+        activeStationTitle: root.stationsController !== null ? root.stationsController.activeStationTitle : ""
 
         onSectionSelected: function(section) {
             navigationController.selectSection(section)
+        }
+
+        onStationOpenRequested: {
+            if (root.stationsController !== null) {
+                navigationController.openStationPage(
+                    root.stationsController.activeStationType,
+                    root.stationsController.activeStationTag,
+                    root.stationsController.activeStationTitle
+                )
+            }
         }
     }
 
@@ -271,7 +296,8 @@ Item {
     // Страницы разделов не знают про NavigationController, поэтому сообщают о навигации сигналами
     Connections {
         target: root.currentPageType === "section" &&
-                (root.currentSection === "home" || root.currentSection === "genres" || root.currentSection === "library")
+                (root.currentSection === "home" || root.currentSection === "genres" ||
+                 root.currentSection === "library" || root.currentSection === "stations")
             ? pageLoader.item
             : null
 

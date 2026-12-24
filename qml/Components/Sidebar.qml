@@ -9,6 +9,11 @@ QQC2.Page {
     id: root
 
     property string currentSection: "home"
+    property bool stationActive: false
+    property bool stationPageActive: false
+    property string activeStationType: ""
+    property string activeStationTag: ""
+    property string activeStationTitle: ""
 
     QC.Settings {
         id: localUiSettings
@@ -33,6 +38,8 @@ QQC2.Page {
 
     signal sectionSelected(string section)
 
+    signal stationOpenRequested()
+
     implicitWidth: root.sidebarWidth
     width: root.sidebarWidth
 
@@ -42,6 +49,16 @@ QQC2.Page {
     function buildModel() {
         let items = []
         items.push({ title: qsTr("Главная"), section: "home", iconName: "go-home" })
+        if (root.stationActive && root.activeStationType.length > 0 && root.activeStationTag.length > 0) {
+            items.push({
+                title: root.activeStationTitle.length > 0
+                    ? qsTr("Станция: %1").arg(root.activeStationTitle)
+                    : qsTr("Текущая станция"),
+                section: "__active_station__",
+                iconName: "radio",
+                stationLink: true
+            })
+        }
         if (uiSettings.showSearch) items.push({ title: qsTr("Поиск"), section: "search", iconName: "edit-find" })
         if (uiSettings.showWave) items.push({ title: qsTr("Моя волна"), section: "wave", iconName: "network-wireless" })
         items.push({ title: qsTr("Медиатека"), section: "library", iconName: "folder-music-symbolic" })
@@ -56,6 +73,11 @@ QQC2.Page {
 
     readonly property var sidebarItems: {
         root.compactMode
+        root.stationActive
+        root.stationPageActive
+        root.activeStationType
+        root.activeStationTag
+        root.activeStationTitle
         uiSettings.showSearch
         uiSettings.showWave
         uiSettings.showReleases
@@ -100,7 +122,11 @@ QQC2.Page {
                     id: itemDelegate
                     anchors.fill: parent
                     visible: !delegateItem.isHeader
-                    highlighted: !delegateItem.isHeader && root.currentSection === delegateItem.modelData.section
+                    highlighted: !delegateItem.isHeader &&
+                        (delegateItem.modelData.stationLink
+                            ? root.stationPageActive
+                            : root.currentSection === delegateItem.modelData.section &&
+                              !root.stationPageActive)
                     padding: root.compactMode ? 6 : 10
 
                     contentItem: RowLayout {
@@ -131,7 +157,11 @@ QQC2.Page {
 
                     onClicked: {
                         if (!delegateItem.isHeader) {
-                            root.sectionSelected(delegateItem.modelData.section)
+                            if (delegateItem.modelData.stationLink) {
+                                root.stationOpenRequested()
+                            } else {
+                                root.sectionSelected(delegateItem.modelData.section)
+                            }
                         }
                     }
                 }

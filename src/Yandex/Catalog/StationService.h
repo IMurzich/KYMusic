@@ -65,4 +65,7 @@ private:
   bool m_loading = false;
   QString m_sessionId;
   QString m_batchId;
+  // Номер последнего запроса сессии: ответы устаревших запросов
+  // не должны перезаписывать новую сессию.
+  quint64 m_sessionGeneration = 0;
 };

@@ -23,6 +23,17 @@ class StationsController : public QObject {
 
   Q_PROPERTY(bool stationLoading READ stationLoading NOTIFY stationLoadingChanged)
 
+  Q_PROPERTY(bool stationActive READ isStationActive NOTIFY activeStationChanged)
+
+  Q_PROPERTY(
+      QString activeStationType READ activeStationType NOTIFY activeStationChanged)
+
+  Q_PROPERTY(
+      QString activeStationTag READ activeStationTag NOTIFY activeStationChanged)
+
+  Q_PROPERTY(
+      QString activeStationTitle READ activeStationTitle NOTIFY activeStationChanged)
+
   Q_PROPERTY(GenreStationModel *tracksModel READ tracksModel CONSTANT)
 
 public:
@@ -32,6 +43,10 @@ public:
   Q_INVOKABLE void loadStations();
 
   Q_INVOKABLE void selectStation(const QString &type, const QString &tag, const QString &title);
+
+  // Запуск станции по явному действию «играть»: уже открытая станция
+  // не пересоздаётся, а возобновляет воспроизведение.
+  Q_INVOKABLE void playStation(const QString &type, const QString &tag, const QString &title);
 
   // «Волна по треку»: сессия ротора с сидом track:<id>. Тот же цикл
   // фидбека и добора, что у станции, но источник подписывается иначе.
@@ -59,6 +74,12 @@ public:
 
   bool stationLoading() const;
 
+  QString activeStationType() const;
+
+  QString activeStationTag() const;
+
+  QString activeStationTitle() const;
+
   GenreStationModel *tracksModel() const;
 
 signals:
@@ -67,6 +88,8 @@ signals:
   void groupsChanged();
 
   void stationLoadingChanged();
+
+  void activeStationChanged();
 
   void statusChanged(const QString &message);
 
@@ -104,6 +127,8 @@ private:
   bool m_stationPlaying = false;
   bool m_stationNeedsResume = false;
   QString m_stationTitle;
+  QString m_stationType;
+  QString m_stationTag;
 
   // Запущена ли «волна по треку» и какой трек был сидом: сид не должен
   // попасть в первую партию ротора.

@@ -9,6 +9,7 @@ Item {
 
     property var controller: null
     signal closed()
+    signal stationOpenRequested(string stationType, string stationTag, string title)
 
     // Именованное строковое состояние: "lyrics" | "queue" | "player"
     property string activePane: "lyrics"
@@ -39,6 +40,28 @@ Item {
 
     readonly property bool hasController:
         root.controller !== null && root.controller !== undefined
+
+    readonly property var stationsController:
+        root.hasController && root.controller.stationsController !== undefined
+            ? root.controller.stationsController
+            : null
+
+    readonly property bool hasActiveStation:
+        root.stationsController !== null &&
+        root.stationsController.stationActive &&
+        String(root.stationsController.activeStationType || "").length > 0 &&
+        String(root.stationsController.activeStationTag || "").length > 0
+
+    function openActiveStation() {
+        if (!root.hasActiveStation) {
+            return
+        }
+        root.stationOpenRequested(
+            String(root.stationsController.activeStationType || ""),
+            String(root.stationsController.activeStationTag || ""),
+            String(root.stationsController.activeStationTitle || "")
+        )
+    }
 
     readonly property bool hasTimedLines:
         root.hasController &&
@@ -386,6 +409,13 @@ Item {
                                 text: root.hasController ? qsTr("%1 треков").arg(root.controller.queueCount) : ""
                                 color: Kirigami.Theme.disabledTextColor
                                 font.pixelSize: 13
+                            }
+
+                            QQC2.ToolButton {
+                                visible: root.hasActiveStation
+                                text: qsTr("Открыть станцию")
+                                icon.name: "radio"
+                                onClicked: root.openActiveStation()
                             }
                         }
 
@@ -1418,58 +1448,82 @@ Item {
                 anchors.fill: parent
                 visible: root.activePane === "queue"
 
-                ListView {
-                    id: mobileQueueListView
+                ColumnLayout {
                     anchors.fill: parent
-                    clip: true
-                    spacing: 6
-                    boundsBehavior: Flickable.StopAtBounds
+                    spacing: 8
 
-                    model: root.hasController ? root.controller.queueCount : 0
-                    currentIndex: root.hasController ? root.controller.queueCurrentIndex : -1
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 8
+                        visible: root.hasActiveStation
 
-                    QQC2.ScrollBar.vertical: QQC2.ScrollBar {
-                        policy: QQC2.ScrollBar.AsNeeded
-                        width: 3
-                        opacity: active ? 0.5 : 0
-                        Behavior on opacity { NumberAnimation { duration: 150 } }
-                    }
+                        Kirigami.Heading {
+                            Layout.fillWidth: true
+                            level: 2
+                            text: qsTr("Очередь")
+                        }
 
-                    delegate: TrackRow {
-                        id: mobQueueDel
-                        required property int index
-
-                        readonly property var trackData: root.hasController
-                            ? root.controller.queueTrackData(mobQueueDel.index)
-                            : null
-
-                        width: mobileQueueListView.width - 12
-                        controller: root.controller
-                        rowIndex: mobQueueDel.index
-                        trackId: trackData ? String(trackData.id || "") : ""
-                        title: trackData ? String(trackData.title || "") : ""
-                        artist: trackData ? String(trackData.artist || "") : ""
-                        artistId: trackData ? String(trackData.artistId || "") : ""
-                        coverUri: trackData ? String(trackData.coverUri || "") : ""
-                        durationMs: trackData ? Number(trackData.durationMs || 0) : 0
-
-                        showLike: true
-                        showDislike: false
-                        showAdd: true
-
-                        onActivated: {
-                            if (root.controller) {
-                                root.controller.selectQueueTrack(mobQueueDel.index)
-                            }
+                        QQC2.ToolButton {
+                            text: qsTr("Открыть станцию")
+                            icon.name: "radio"
+                            onClicked: root.openActiveStation()
                         }
                     }
 
-                    Kirigami.PlaceholderMessage {
-                        anchors.centerIn: parent
-                        width: parent.width - 48
-                        visible: mobileQueueListView.count === 0
-                        icon.name: "view-media-playlist"
-                        text: qsTr("Очередь воспроизведения пуста")
+                    ListView {
+                        id: mobileQueueListView
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        clip: true
+                        spacing: 6
+                        boundsBehavior: Flickable.StopAtBounds
+
+                        model: root.hasController ? root.controller.queueCount : 0
+                        currentIndex: root.hasController ? root.controller.queueCurrentIndex : -1
+
+                        QQC2.ScrollBar.vertical: QQC2.ScrollBar {
+                            policy: QQC2.ScrollBar.AsNeeded
+                            width: 3
+                            opacity: active ? 0.5 : 0
+                            Behavior on opacity { NumberAnimation { duration: 150 } }
+                        }
+
+                        delegate: TrackRow {
+                            id: mobQueueDel
+                            required property int index
+
+                            readonly property var trackData: root.hasController
+                                ? root.controller.queueTrackData(mobQueueDel.index)
+                                : null
+
+                            width: mobileQueueListView.width - 12
+                            controller: root.controller
+                            rowIndex: mobQueueDel.index
+                            trackId: trackData ? String(trackData.id || "") : ""
+                            title: trackData ? String(trackData.title || "") : ""
+                            artist: trackData ? String(trackData.artist || "") : ""
+                            artistId: trackData ? String(trackData.artistId || "") : ""
+                            coverUri: trackData ? String(trackData.coverUri || "") : ""
+                            durationMs: trackData ? Number(trackData.durationMs || 0) : 0
+
+                            showLike: true
+                            showDislike: false
+                            showAdd: true
+
+                            onActivated: {
+                                if (root.controller) {
+                                    root.controller.selectQueueTrack(mobQueueDel.index)
+                                }
+                            }
+                        }
+
+                        Kirigami.PlaceholderMessage {
+                            anchors.centerIn: parent
+                            width: parent.width - 48
+                            visible: mobileQueueListView.count === 0
+                            icon.name: "view-media-playlist"
+                            text: qsTr("Очередь воспроизведения пуста")
+                        }
                     }
                 }
             }
