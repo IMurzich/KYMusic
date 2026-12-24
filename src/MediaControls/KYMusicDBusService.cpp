@@ -87,19 +87,19 @@ void KYMusicDBusAdaptor::StartWaveWithMode(const QString &mode) {
 
   const QString m = mode.trimmed().toLower();
   if (m == QStringLiteral("energetic") || m == QStringLiteral("energy") || m == QStringLiteral("бодрое")) {
-    m_appController->stationsController()->selectStation(QStringLiteral("mood"), QStringLiteral("energetic"), QStringLiteral("Бодрое"));
+    m_appController->stationsController()->playStation(QStringLiteral("mood"), QStringLiteral("energetic"), QStringLiteral("Бодрое"));
   } else if (m == QStringLiteral("calm") || m == QStringLiteral("спокойное")) {
-    m_appController->stationsController()->selectStation(QStringLiteral("mood"), QStringLiteral("calm"), QStringLiteral("Спокойное"));
+    m_appController->stationsController()->playStation(QStringLiteral("mood"), QStringLiteral("calm"), QStringLiteral("Спокойное"));
   } else if (m == QStringLiteral("happy") || m == QStringLiteral("веселое") || m == QStringLiteral("весёлое")) {
-    m_appController->stationsController()->selectStation(QStringLiteral("mood"), QStringLiteral("happy"), QStringLiteral("Весёлое"));
+    m_appController->stationsController()->playStation(QStringLiteral("mood"), QStringLiteral("happy"), QStringLiteral("Весёлое"));
   } else if (m == QStringLiteral("sad") || m == QStringLiteral("грустное")) {
-    m_appController->stationsController()->selectStation(QStringLiteral("mood"), QStringLiteral("sad"), QStringLiteral("Грустное"));
+    m_appController->stationsController()->playStation(QStringLiteral("mood"), QStringLiteral("sad"), QStringLiteral("Грустное"));
   } else if (m == QStringLiteral("favorite") || m == QStringLiteral("любимое")) {
-    m_appController->stationsController()->selectStation(QStringLiteral("diversity"), QStringLiteral("favorite"), QStringLiteral("Любимое"));
+    m_appController->stationsController()->playStation(QStringLiteral("diversity"), QStringLiteral("favorite"), QStringLiteral("Любимое"));
   } else if (m == QStringLiteral("discover") || m == QStringLiteral("незнакомое")) {
-    m_appController->stationsController()->selectStation(QStringLiteral("diversity"), QStringLiteral("discover"), QStringLiteral("Незнакомое"));
+    m_appController->stationsController()->playStation(QStringLiteral("diversity"), QStringLiteral("discover"), QStringLiteral("Незнакомое"));
   } else if (m == QStringLiteral("popular") || m == QStringLiteral("популярное")) {
-    m_appController->stationsController()->selectStation(QStringLiteral("diversity"), QStringLiteral("popular"), QStringLiteral("Популярное"));
+    m_appController->stationsController()->playStation(QStringLiteral("diversity"), QStringLiteral("popular"), QStringLiteral("Популярное"));
   } else {
     m_appController->loadMyWave();
   }

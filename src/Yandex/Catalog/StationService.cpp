@@ -281,18 +281,18 @@ void StationService::startTrackWaveSession(const QString &trackId) {
 }
 
 void StationService::startSession(const QString &seed, bool withSettings) {
+  // Новая сессия отменяет предыдущую: её незавершённые ответы
+  // будут отброшены по номеру поколения, даже если запрос не уйдёт.
+  const quint64 generation = ++m_sessionGeneration;
+  m_sessionId.clear();
+  m_batchId.clear();
+
   if (!m_auth->isAuthenticated()) {
     emit errorOccurred("Токен Яндекс Музыки не установлен");
     return;
   }
 
   m_yandexClient->setToken(m_auth->token());
-
-  // Новая сессия отменяет предыдущую: её незавершённые ответы
-  // будут отброшены по номеру поколения.
-  const quint64 generation = ++m_sessionGeneration;
-  m_sessionId.clear();
-  m_batchId.clear();
 
   QJsonObject body;
   body.insert("includeTracksInResponse", true);

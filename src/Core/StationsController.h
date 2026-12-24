@@ -103,6 +103,11 @@ private:
 
   void tryAdvanceStation();
 
+  // Возобновляет уже загруженную активную станцию или волну, не
+  // пересоздавая сессию: пауза продолжается с места, а остановка и
+  // ошибка — повторным запуском текущего трека очереди.
+  void resumeActiveStationPlayback();
+
   bool isStationSource() const;
 
   static QString labelForType(const QString &type);

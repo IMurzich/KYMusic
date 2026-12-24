@@ -233,32 +233,32 @@ void KdeTrayController::setupMenu() {
     m_waveMenu->addSeparator();
     m_waveMenu->addAction(tr("⚡ Бодрое"), this, [this]() {
       if (m_appController && m_appController->stationsController())
-        m_appController->stationsController()->selectStation(QStringLiteral("mood"), QStringLiteral("energetic"), tr("Бодрое"));
+        m_appController->stationsController()->playStation(QStringLiteral("mood"), QStringLiteral("energetic"), tr("Бодрое"));
     });
     m_waveMenu->addAction(tr("☕ Спокойное"), this, [this]() {
       if (m_appController && m_appController->stationsController())
-        m_appController->stationsController()->selectStation(QStringLiteral("mood"), QStringLiteral("calm"), tr("Спокойное"));
+        m_appController->stationsController()->playStation(QStringLiteral("mood"), QStringLiteral("calm"), tr("Спокойное"));
     });
     m_waveMenu->addAction(tr("✨ Весёлое"), this, [this]() {
       if (m_appController && m_appController->stationsController())
-        m_appController->stationsController()->selectStation(QStringLiteral("mood"), QStringLiteral("happy"), tr("Весёлое"));
+        m_appController->stationsController()->playStation(QStringLiteral("mood"), QStringLiteral("happy"), tr("Весёлое"));
     });
     m_waveMenu->addAction(tr("🌧️ Грустное"), this, [this]() {
       if (m_appController && m_appController->stationsController())
-        m_appController->stationsController()->selectStation(QStringLiteral("mood"), QStringLiteral("sad"), tr("Грустное"));
+        m_appController->stationsController()->playStation(QStringLiteral("mood"), QStringLiteral("sad"), tr("Грустное"));
     });
     m_waveMenu->addSeparator();
     m_waveMenu->addAction(tr("❤️ Любимое"), this, [this]() {
       if (m_appController && m_appController->stationsController())
-        m_appController->stationsController()->selectStation(QStringLiteral("diversity"), QStringLiteral("favorite"), tr("Любимое"));
+        m_appController->stationsController()->playStation(QStringLiteral("diversity"), QStringLiteral("favorite"), tr("Любимое"));
     });
     m_waveMenu->addAction(tr("🔍 Незнакомое"), this, [this]() {
       if (m_appController && m_appController->stationsController())
-        m_appController->stationsController()->selectStation(QStringLiteral("diversity"), QStringLiteral("discover"), tr("Незнакомое"));
+        m_appController->stationsController()->playStation(QStringLiteral("diversity"), QStringLiteral("discover"), tr("Незнакомое"));
     });
     m_waveMenu->addAction(tr("🔥 Популярное"), this, [this]() {
       if (m_appController && m_appController->stationsController())
-        m_appController->stationsController()->selectStation(QStringLiteral("diversity"), QStringLiteral("popular"), tr("Популярное"));
+        m_appController->stationsController()->playStation(QStringLiteral("diversity"), QStringLiteral("popular"), tr("Популярное"));
     });
   }
 
