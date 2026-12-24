@@ -1,5 +1,9 @@
 #include "SystemMediaControls.h"
 
+#include <QtGlobal>
+
+#include <cmath>
+
 SystemMediaControls::SystemMediaControls(QObject *parent) : QObject(parent) {}
 
 SystemMediaControls::~SystemMediaControls() = default;
@@ -34,6 +38,23 @@ void SystemMediaControls::setDuration(qint64 durationMs) {
   platformSetDuration(durationMs);
 }
 
+void SystemMediaControls::setVolume(double volume) {
+  if (!std::isfinite(volume)) return;
+
+  const double bounded = qBound(0.0, volume, 1.0);
+  // Громкость плеера хранится как float, поэтому её возврат в double
+  // отличается от того числа, что записал апплет. Такой же шум отсекаем,
+  // чтобы не слать лишний PropertiesChanged на каждый шаг колеса.
+  if (qAbs(bounded - m_volume) < 1e-6) return;
+
+  m_volume = bounded;
+  platformSetVolume(m_volume);
+}
+
+double SystemMediaControls::volume() const {
+  return m_volume;
+}
+
 void SystemMediaControls::setLoopStatus(const QString &loopStatus) {
   m_loopStatus = loopStatus;
   platformSetLoopStatus(loopStatus);
@@ -47,3 +68,5 @@ void SystemMediaControls::setShuffle(bool enabled) {
 void SystemMediaControls::platformSetLoopStatus(const QString &) {}
 
 void SystemMediaControls::platformSetShuffle(bool) {}
+
+void SystemMediaControls::platformSetVolume(double) {}

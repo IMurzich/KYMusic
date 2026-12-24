@@ -1333,6 +1333,21 @@ void PlaybackController::setupSystemMediaControls() {
 
   connect(
       m_systemMediaControls.get(),
+      &SystemMediaControls::volumeRequested,
+      this,
+      &PlaybackController::volumeRequested);
+
+  // Громкость из приложения и трея видна системному апплету, а громкость,
+  // выкрученная на апплете, возвращается обратно через volumeRequested.
+  m_systemMediaControls->setVolume(m_playerService->volume());
+  connect(m_playerService, &PlayerService::volumeChanged, this, [this]() {
+    if (m_systemMediaControls) {
+      m_systemMediaControls->setVolume(m_playerService->volume());
+    }
+  });
+
+  connect(
+      m_systemMediaControls.get(),
       &SystemMediaControls::raiseRequested,
       this,
       &PlaybackController::raiseRequested);

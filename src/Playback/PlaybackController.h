@@ -127,6 +127,10 @@ signals:
   // сработали фидбек и добор партии станции и «Моей волны».
   void nextRequested();
 
+  // Пользователь изменил громкость через системный пульт (MPRIS):
+  // применяет AppController, чтобы значение сохранилось в настройках.
+  void volumeRequested(double volume);
+
 private:
   void setState(PlaybackState state);
 

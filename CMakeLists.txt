@@ -1219,6 +1219,7 @@ add_test(
 qt_add_executable(
         tst_stage3_services
         tests/tst_stage3_services.cpp
+        src/MediaControls/SystemMediaControls.cpp
         src/Player/PlayerService.cpp
 )
 

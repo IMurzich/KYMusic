@@ -30,6 +30,10 @@ public:
   void setPosition(qint64 positionMs);
   void setDuration(qint64 durationMs);
 
+  // Громкость в долях от 0.0 до 1.0.
+  void setVolume(double volume);
+  double volume() const;
+
   // LoopStatus в терминах MPRIS: "None" | "Playlist" | "Track".
   void setLoopStatus(const QString &loopStatus);
   void setShuffle(bool enabled);
@@ -43,6 +47,7 @@ signals:
   void seekRequested(qint64 positionMs);
   void setLoopStatusRequested(const QString &loopStatus);
   void setShuffleRequested(bool enabled);
+  void volumeRequested(double volume);
   void raiseRequested();
   void quitRequested();
 
@@ -53,9 +58,10 @@ protected:
   virtual void platformSetPosition(qint64 positionMs) = 0;
   virtual void platformSetDuration(qint64 durationMs) = 0;
 
-  // По умолчанию no-op; переопределяет MPRIS.
+  // По умолчанию no-op; переопределяют MPRIS и другие платформы.
   virtual void platformSetLoopStatus(const QString &loopStatus);
   virtual void platformSetShuffle(bool enabled);
+  virtual void platformSetVolume(double volume);
 
 protected:
   bool m_enabled = false;
@@ -63,6 +69,7 @@ protected:
   PlaybackStatus m_status = PlaybackStatus::Stopped;
   qint64 m_positionMs = 0;
   qint64 m_durationMs = 0;
+  double m_volume = 1.0;
   QString m_loopStatus = QStringLiteral("None");
   bool m_shuffle = false;
 
@@ -71,6 +78,7 @@ protected:
   PlaybackStatus mediaPlaybackStatus() const { return m_status; }
   qint64 mediaPositionMs() const { return m_positionMs; }
   qint64 mediaDurationMs() const { return m_durationMs; }
+  double mediaVolume() const { return m_volume; }
   const QString &mediaLoopStatus() const { return m_loopStatus; }
   bool mediaShuffle() const { return m_shuffle; }
 };

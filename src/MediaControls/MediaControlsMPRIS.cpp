@@ -8,6 +8,8 @@
 #include <QRegularExpression>
 #include <QVariantMap>
 
+#include <cmath>
+
 namespace {
 constexpr auto kServiceName = "org.mpris.MediaPlayer2.kymusic";
 constexpr auto kFallbackServiceName = "org.mpris.MediaPlayer2.KYMusic";
@@ -42,6 +44,7 @@ public:
   }
   QString loopStatus() const { return m_owner->mediaLoopStatus(); }
   bool shuffle() const { return m_owner->mediaShuffle(); }
+  double volume() const { return m_owner->mediaVolume(); }
   const SystemMediaControls::Metadata &metadata() const { return m_owner->mediaMetadata(); }
   qint64 positionMs() const { return m_owner->mediaPositionMs(); }
 
@@ -57,10 +60,15 @@ public:
   void requestSetShuffle(bool shuffle) {
     Q_EMIT m_owner->setShuffleRequested(shuffle);
   }
+  void requestSetVolume(double volume) {
+    if (!std::isfinite(volume)) return;
+    Q_EMIT m_owner->volumeRequested(qBound(0.0, volume, 1.0));
+  }
   void requestRaise() { Q_EMIT m_owner->raiseRequested(); }
   void requestQuit() { Q_EMIT m_owner->quitRequested(); }
 
   void notifyAllChanged();
+  void notifyVolumeChanged();
   void notifySeeked(qint64 positionMs);
 
 private:
@@ -153,6 +161,10 @@ public slots:
     m_impl->requestSetShuffle(shuffle);
   }
 
+  void setVolume(double volume) {
+    m_impl->requestSetVolume(volume);
+  }
+
   QString playbackStatus() const { return playbackStatusToString(m_impl->playbackStatus()); }
   QString loopStatus() const { return m_impl->loopStatus(); }
   double rate() const { return 1.0; }
@@ -207,8 +219,7 @@ public slots:
     return md;
   }
 
-  double volume() const { return 1.0; }
-  void setVolume(double) {}
+  double volume() const { return m_impl->volume(); }
   qlonglong position() const { return static_cast<qlonglong>(m_impl->positionMs() * 1000); }
   double minimumRate() const { return 1.0; }
   double maximumRate() const { return 1.0; }
@@ -228,6 +239,14 @@ public slots:
     sendPropertiesChanged();
   }
 
+  void emitVolumeChanged() {
+    Q_EMIT volumeChanged();
+
+    QVariantMap changed;
+    changed.insert(QStringLiteral("Volume"), volume());
+    sendPropertiesChanged(changed);
+  }
+
   void emitSeeked(qint64 positionMs) {
     Q_EMIT Seeked(static_cast<qlonglong>(positionMs * 1000));
   }
@@ -238,13 +257,17 @@ public slots:
     changed.insert(QStringLiteral("LoopStatus"), loopStatus());
     changed.insert(QStringLiteral("Shuffle"), shuffle());
     changed.insert(QStringLiteral("Metadata"), metadata());
+    changed.insert(QStringLiteral("Volume"), volume());
     changed.insert(QStringLiteral("CanControl"), canControl());
     changed.insert(QStringLiteral("CanPlay"), canPlay());
     changed.insert(QStringLiteral("CanPause"), canPause());
     changed.insert(QStringLiteral("CanGoNext"), canGoNext());
     changed.insert(QStringLiteral("CanGoPrevious"), canGoPrevious());
     changed.insert(QStringLiteral("CanSeek"), canSeek());
+    sendPropertiesChanged(changed);
+  }
 
+  void sendPropertiesChanged(const QVariantMap &changed) {
     QDBusMessage msg = QDBusMessage::createSignal(QStringLiteral("/org/mpris/MediaPlayer2"),
                                                   QStringLiteral("org.freedesktop.DBus.Properties"),
                                                   QStringLiteral("PropertiesChanged"));
@@ -308,6 +331,11 @@ void Impl::notifyAllChanged() {
   if (pa) pa->emitAllChanged();
 }
 
+void Impl::notifyVolumeChanged() {
+  auto *pa = findChild<PlayerAdaptor *>(QString(), Qt::FindDirectChildrenOnly);
+  if (pa) pa->emitVolumeChanged();
+}
+
 void Impl::notifySeeked(qint64 positionMs) {
   // При перемотке в 0:00 (повтор или возврат к началу) отправляем всегда!
   if (positionMs != 0 && m_lastSeekedMs >= 0 && qAbs(positionMs - m_lastSeekedMs) < 1000) return;
@@ -354,6 +382,10 @@ void MediaControlsMPRIS::platformSetLoopStatus(const QString &) {
 
 void MediaControlsMPRIS::platformSetShuffle(bool) {
   if (d) d->notifyAllChanged();
+}
+
+void MediaControlsMPRIS::platformSetVolume(double) {
+  if (d) d->notifyVolumeChanged();
 }
 
 #include "MediaControlsMPRIS.moc"

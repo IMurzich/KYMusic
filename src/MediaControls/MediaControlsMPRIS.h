@@ -22,6 +22,7 @@ protected:
   void platformSetDuration(qint64 durationMs) override;
   void platformSetLoopStatus(const QString &loopStatus) override;
   void platformSetShuffle(bool enabled) override;
+  void platformSetVolume(double volume) override;
 
 private:
   friend class Impl;

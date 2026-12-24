@@ -1,14 +1,62 @@
 #include <QSignalSpy>
 #include <QTest>
 
+#include "src/MediaControls/SystemMediaControls.h"
 #include "src/Player/PlayerService.h"
+
+namespace {
+
+// Минимальная платформенная реализация: запоминает последнюю громкость,
+// которую приложение отдало наружу.
+class FakeMediaControls : public SystemMediaControls {
+public:
+  double lastPlatformVolume = -1.0;
+  int platformVolumeCalls = 0;
+
+protected:
+  void platformSetEnabled(bool) override {}
+  void platformSetMetadata(const Metadata &) override {}
+  void platformSetPlaybackStatus(PlaybackStatus) override {}
+  void platformSetPosition(qint64) override {}
+  void platformSetDuration(qint64) override {}
+  void platformSetVolume(double volume) override {
+    lastPlatformVolume = volume;
+    ++platformVolumeCalls;
+  }
+};
+
+} // namespace
 
 class TestPlaybackRate : public QObject {
   Q_OBJECT
 
 private slots:
   void testPlaybackRate();
+  void testMediaControlsVolume();
 };
+
+void TestPlaybackRate::testMediaControlsVolume() {
+  FakeMediaControls controls;
+  QCOMPARE(controls.volume(), 1.0);
+
+  controls.setVolume(0.4);
+  QCOMPARE(controls.volume(), 0.4);
+  QCOMPARE(controls.lastPlatformVolume, 0.4);
+  QCOMPARE(controls.platformVolumeCalls, 1);
+
+  // Повтор того же значения не дёргает платформу лишний раз.
+  controls.setVolume(0.4);
+  QCOMPARE(controls.platformVolumeCalls, 1);
+
+  // Выход за границы и нечисловые значения отсекаются.
+  controls.setVolume(1.5);
+  QCOMPARE(controls.volume(), 1.0);
+  controls.setVolume(-0.3);
+  QCOMPARE(controls.volume(), 0.0);
+  controls.setVolume(qQNaN());
+  QCOMPARE(controls.volume(), 0.0);
+  QCOMPARE(controls.platformVolumeCalls, 3);
+}
 
 void TestPlaybackRate::testPlaybackRate() {
   PlayerService player;

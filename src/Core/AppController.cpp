@@ -568,6 +568,11 @@ void AppController::connectPlayback() {
   connect(m_playbackController, &PlaybackController::nextRequested, this,
           &AppController::next);
 
+  connect(m_playbackController, &PlaybackController::volumeRequested, this,
+          [this](double volume) {
+            setVolume(static_cast<float>(volume));
+          });
+
   connect(m_playbackController, &PlaybackController::playbackError, this,
           &AppController::statusChanged);
 
