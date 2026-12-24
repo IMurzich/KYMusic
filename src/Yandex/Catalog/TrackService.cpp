@@ -6,6 +6,7 @@
 #include "../YandexClient.h"
 
 #include <QCryptographicHash>
+#include <QDebug>
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -305,9 +306,26 @@ void TrackService::resolveStream(
     return;
   }
 
-  QNetworkReply *reply =
-      m_yandexClient->get(
-          stream.downloadInfoUrl);
+  // downloadInfoUrl приходит из ответа API: либо путь нашего API,
+  // либо абсолютный https-URL Яндекса, но никогда чужой хост. На внешний
+  // URL токен не отправляется.
+  const QString downloadInfoUrl = stream.downloadInfoUrl.trimmed();
+  const QString apiPath = YandexClient::normalizeApiPath(downloadInfoUrl);
+  QNetworkReply *reply = nullptr;
+
+  if (!apiPath.isEmpty()) {
+    reply = m_yandexClient->get(apiPath);
+  } else {
+    const QUrl externalUrl(downloadInfoUrl);
+    if (YandexClient::isTrustedExternalUrl(externalUrl))
+      reply = m_yandexClient->getExternal(externalUrl);
+  }
+
+  if (reply == nullptr) {
+    qWarning() << "Отклонён адрес download-info с недоверенным хостом";
+    emit errorOccurred(QStringLiteral("Недопустимый адрес download-info"));
+    return;
+  }
 
   connect(
       reply,
@@ -669,12 +687,23 @@ void TrackService::loadTrackLyrics(
           return;
         }
 
-        QNetworkReply *lrcReply =
-            m_yandexClient->get(downloadUrl);
+        // downloadUrl приходит из ответа API: либо путь нашего API,
+        // либо абсолютный https-URL Яндекса, но никогда чужой хост.
+        const QString apiPath = YandexClient::normalizeApiPath(downloadUrl);
+        QNetworkReply *lrcReply = nullptr;
+
+        if (!apiPath.isEmpty()) {
+          lrcReply = m_yandexClient->get(apiPath);
+        } else {
+          const QUrl externalUrl(downloadUrl);
+          if (YandexClient::isTrustedExternalUrl(externalUrl))
+            lrcReply = m_yandexClient->getExternal(externalUrl);
+        }
 
         if (lrcReply == nullptr) {
+          qWarning() << "Отклонён адрес текста трека с недоверенным хостом";
           emit errorOccurred(
-              "Не удалось скачать текст трека");
+              "Недопустимый адрес текста трека");
           return;
         }
 
@@ -958,10 +987,26 @@ void TrackService::requestYandexLrc(
     const QJsonObject result = unwrapResult(doc);
     const QString downloadUrl = result.value("downloadUrl").toString().trimmed();
     if (!downloadUrl.isEmpty()) {
-      // Скачиваем LRC/текст по downloadUrl
-      QNetworkRequest req((QUrl(downloadUrl)));
-      req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
-      QNetworkReply *dlReply = m_publicNetwork->get(req);
+      // downloadUrl приходит из ответа API: либо путь нашего API, либо
+      // доверенный внешний https-URL Яндекса, но никогда чужой хост.
+      // На внешний адрес OAuth-токен не отправляется.
+      const QString apiPath = YandexClient::normalizeApiPath(downloadUrl);
+      const QUrl externalUrl(downloadUrl);
+      QNetworkReply *dlReply = nullptr;
+
+      if (!apiPath.isEmpty()) {
+        dlReply = m_yandexClient->get(apiPath);
+      } else if (YandexClient::isTrustedExternalUrl(externalUrl)) {
+        dlReply = m_yandexClient->getExternal(externalUrl);
+      }
+
+      if (dlReply == nullptr) {
+        qWarning() << "Отклонён адрес текста трека с недоверенным хостом";
+        if (nextFallback) nextFallback();
+        else if (onFail) onFail();
+        return;
+      }
+
       connect(dlReply, &QNetworkReply::finished, this, [dlReply, onOk, nextFallback, onFail]() {
         const QByteArray dlData = dlReply->readAll();
         const bool dlOk = (dlReply->error() == QNetworkReply::NoError);

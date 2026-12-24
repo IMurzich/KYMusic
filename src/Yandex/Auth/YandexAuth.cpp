@@ -44,12 +44,14 @@ bool YandexAuth::setToken(const QString &token) {
 }
 
 bool YandexAuth::clearToken() {
-  if (!YandexTokenStorage::clearToken())
-    return false;
+  // Выход должен освобождать приложение от токена в памяти в любом случае:
+  // иначе пользователь не сможет выйти из аккаунта, если системное
+  // хранилище недоступно. Ошибку сохранённой копии возвращаем вызывающему.
+  const bool storedCleared = YandexTokenStorage::clearToken();
 
   m_token.clear();
   emit authenticationChanged();
-  return true;
+  return storedCleared;
 }
 
 bool YandexAuth::isAuthenticated() const {

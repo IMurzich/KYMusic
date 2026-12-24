@@ -63,6 +63,9 @@ jobs:
             libkf6iconthemes-dev \
             libkirigami-dev \
             libkf6qqc2desktopstyle-dev \
+            libkf6wallet-dev \
+            libsecret-1-dev \
+            pkg-config \
             qml6-module-org-kde-kirigami \
             qml6-module-org-kde-desktop \
             qml6-module-qtquick-controls \
@@ -315,6 +318,56 @@ jobs:
           name: android-apk
           path: KYMusic-*-arm64-v8a.apk
           retention-days: ${{ env.ARTIFACT_RETENTION_DAYS }}
+
+  # =============================================================
+  # Проверка хранилища секретов на Windows и macOS
+  #
+  # Полная сборка KYMusic требует KDE Frameworks 6, которых нет в этих
+  # раннерах. Здесь собираются только платформенные ветки SecretStore
+  # (DPAPI и Keychain) и тесты URL-безопасности.
+  # =============================================================
+
+  security-backends:
+    name: Security backends (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2022
+            qt_arch: win64_msvc2022_64
+          - os: macos-15-intel
+            qt_arch: clang_64
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up MSVC
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.9.0'
+          arch: ${{ matrix.qt_arch }}
+          cache: true
+
+      - name: Install Ninja (macOS)
+        if: runner.os == 'macOS'
+        run: brew install ninja
+
+      - name: Configure
+        run: cmake -S tests/secret_backend -B build-security -G Ninja -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build-security --parallel
+
+      - name: Run Tests
+        run: ctest --test-dir build-security --output-on-failure
 
   # =============================================================
   # Release (только по тегам v*)

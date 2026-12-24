@@ -77,12 +77,15 @@
 
 Для сборки KYMusic требуются: компилятор с поддержкой **C++20**, **CMake 3.21+**, **Ninja**, **Qt 6.6+** (Quick, Gui, Network, Multimedia, DBus), **KDE Frameworks 6** и **TagLib**.
 
+Для хранения токена в системном хранилище желательны `KF6Wallet` и `libsecret`: без них приложение собирается, но сохраняет токен в настройках. На Windows используется DPAPI, на подписанных сборках macOS — Keychain.
+
 #### Arch Linux / Manjaro:
 ```bash
 sudo pacman -S --needed base-devel cmake ninja \
     qt6-base qt6-declarative qt6-multimedia taglib \
     extra-cmake-modules kirigami kcolorscheme kxmlgui \
-    kstatusnotifieritem kiconthemes qqc2-desktop-style
+    kstatusnotifieritem kiconthemes qqc2-desktop-style \
+    kwallet libsecret
 ```
 
 #### Ubuntu 24.10+ / 26.04 LTS, KDE neon или Debian 13 (Trixie):
@@ -96,6 +99,7 @@ sudo apt install -y build-essential cmake ninja-build \
     extra-cmake-modules libkf6coreaddons-dev libkf6colorscheme-dev \
     libkf6xmlgui-dev libkf6statusnotifieritem-dev libkf6iconthemes-dev \
     libkirigami-dev libkf6qqc2desktopstyle-dev \
+    libkf6wallet-dev libsecret-1-dev \
     qml6-module-org-kde-kirigami qml6-module-org-kde-desktop \
     qml6-module-qtquick-controls qml6-module-qtquick-effects qml6-module-qt-labs-platform
 ```
@@ -106,7 +110,8 @@ sudo dnf install -y gcc-c++ cmake ninja-build \
     qt6-qtbase-devel qt6-qtdeclarative-devel qt6-qtmultimedia-devel taglib-devel \
     extra-cmake-modules kf6-kcoreaddons-devel kf6-kcolorscheme-devel \
     kf6-kxmlgui-devel kf6-kstatusnotifieritem-devel kf6-kiconthemes-devel \
-    kf6-kirigami-devel kf6-qqc2-desktop-style
+    kf6-kirigami-devel kf6-qqc2-desktop-style \
+    kf6-kwallet-devel libsecret-devel
 ```
 
 ### Сборка и запуск
