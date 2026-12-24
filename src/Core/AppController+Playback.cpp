@@ -24,7 +24,9 @@ void AppController::stop() {
 
 void AppController::next() {
   // Пропуск текущего трека станции (если играет станция) — фидбек ротора.
-  if (m_playbackController->queueService()->sourceType() == "station") {
+  const bool stationActive = m_playbackController->queueService()->sourceType() == "station" &&
+                             m_stationsController->isStationActive();
+  if (stationActive) {
     m_stationsController->reportStationSkip();
   }
 
@@ -36,6 +38,12 @@ void AppController::next() {
     // Очередь волны закончилась — добираем следующую партию.
     if (myWaveActive) {
       m_personalController->handleMyWavePlaybackFinished();
+      return;
+    }
+
+    // Последний трек станции: как и при естественном окончании, просим
+    // ротор отдать следующую партию; текущий трек доигрывает до ответа.
+    if (stationActive && m_stationsController->requestNextStationBatch()) {
       return;
     }
 

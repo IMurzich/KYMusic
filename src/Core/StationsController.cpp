@@ -399,6 +399,11 @@ bool StationsController::restoreStation(const QString &type, const QString &tag,
   QueueService::State restoredQueue = queueState;
   restoredQueue.sourceType = QStringLiteral("station");
   restoredQueue.sourceTitle = sourceLabel();
+  if (restoredQueue.repeatMode == QueueService::RepeatAll) {
+    // Станция не повторяет уже загруженную партию: на последнем треке
+    // ротор должен выдать следующую.
+    restoredQueue.repeatMode = QueueService::RepeatOff;
+  }
   m_playbackController->restoreQueuePaused(restoredQueue, positionMs);
 
   QueueService *queue = m_playbackController->queueService();
@@ -521,31 +526,46 @@ void StationsController::tryAdvanceStation() {
 }
 
 void StationsController::handleStationPlaylistExhausted() {
+  requestMoreStationTracks(QString());
+}
+
+bool StationsController::requestNextStationBatch() {
+  const QString loadingStatus = m_trackWave
+                                    ? QStringLiteral("Загрузка следующей партии волны…")
+                                    : QStringLiteral("Загрузка следующей партии станции…");
+  return requestMoreStationTracks(loadingStatus);
+}
+
+bool StationsController::requestMoreStationTracks(const QString &loadingStatus) {
   if (!isStationActive()) {
-    return;
+    return false;
   }
 
   QueueService *queue = m_playbackController->queueService();
   if (queue != nullptr && queue->repeatMode() == QueueService::RepeatOne) {
-    return;
+    return false;
   }
 
   if (m_stationLoading) {
     m_stationNeedsResume = true;
-    return;
+    return true;
   }
 
   if (m_queueTokens.isEmpty()) {
     m_stationActive = false;
     emit activeStationChanged();
     emit statusChanged("Станция не дала треков");
-    return;
+    return false;
   }
 
   m_stationNeedsResume = true;
   m_stationLoading = true;
   emit stationLoadingChanged();
+  if (!loadingStatus.isEmpty()) {
+    emit statusChanged(loadingStatus);
+  }
   m_stationService->loadMoreStationSession(m_queueTokens);
+  return true;
 }
 
 bool StationsController::loading() const {
@@ -616,10 +636,16 @@ QString StationsController::trackWaveSeedId() const {
 
 void StationsController::reportStationSkip() {
   if (!isStationActive()) return;
+  // Следующая партия уже запрошена (трек доиграл или был пропущен):
+  // повторный skip исказил бы выборку ротора.
+  if (m_stationLoading) return;
   const QString id = m_currentStationTrackId;
   if (id.isEmpty()) return;
   const qint64 playedSeconds = m_playerService ? m_playerService->position() / 1000 : 0;
   m_stationService->sendStationFeedback("skip", id, playedSeconds);
+  // Трек уже пропущен: если он доиграет до прихода следующей партии,
+  // не шлём про него ещё и trackFinished.
+  m_stationTrackStarted = false;
 }
 
 void StationsController::reportStationLikeChanged(const QString &trackId, bool liked) {

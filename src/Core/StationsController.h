@@ -78,6 +78,11 @@ public:
   // Вызывается из AppController при playlistExhausted источника "station".
   void handleStationPlaylistExhausted();
 
+  // Ручной переход «Далее» на последнем треке станции: просит ротор
+  // отдать следующую партию. Возвращает true, если загрузка запущена
+  // или уже идёт.
+  bool requestNextStationBatch();
+
   bool isStationActive() const;
   bool isTrackWave() const;
   QString trackWaveSeedId() const;
@@ -137,6 +142,10 @@ private:
   // пересоздавая сессию: пауза продолжается с места, а остановка и
   // ошибка — повторным запуском текущего трека очереди.
   void resumeActiveStationPlayback();
+
+  // Общий запрос следующей партии ротора. Возвращает true, если загрузка
+  // запущена или уже идёт; false, если станция не может продолжить.
+  bool requestMoreStationTracks(const QString &loadingStatus);
 
   bool isStationSource() const;
 

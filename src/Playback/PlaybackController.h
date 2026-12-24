@@ -122,6 +122,11 @@ signals:
   void streamQualityInfoChanged();
   void raiseRequested();
 
+  // Пользователь нажал «далее» на системном пульте управления (MPRIS,
+  // медиаклавиши, уведомление): обрабатывает AppController, чтобы
+  // сработали фидбек и добор партии станции и «Моей волны».
+  void nextRequested();
+
 private:
   void setState(PlaybackState state);
 

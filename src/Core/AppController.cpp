@@ -565,6 +565,9 @@ void AppController::connectPlayback() {
   connect(m_playbackController, &PlaybackController::raiseRequested, this,
           &AppController::raiseRequested);
 
+  connect(m_playbackController, &PlaybackController::nextRequested, this,
+          &AppController::next);
+
   connect(m_playbackController, &PlaybackController::playbackError, this,
           &AppController::statusChanged);
 
