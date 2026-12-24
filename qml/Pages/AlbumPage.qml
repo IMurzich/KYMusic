@@ -538,7 +538,7 @@ Item {
                         cardWidth: 168
                         cardHeight: 210
                         title: model.title || ""
-                        subtitle: (model.year && model.year > 0) ? String(model.year) : ""
+                        subtitleOverride: (model.year && model.year > 0) ? String(model.year) : ""
                         coverUri: model.coverUri || ""
 
                         onActivated: {

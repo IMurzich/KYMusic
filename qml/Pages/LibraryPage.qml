@@ -24,6 +24,14 @@ Item {
 
     property int collectionTab: 0 // 0 = Вы собрали, 1 = Вам понравилось, 2 = Офлайн, 3 = Локальные
 
+    // Строки треков тяжёлые (обложка, действия, свайп), а локальная коллекция
+    // легко переваливает за тысячи файлов. Показываем порциями, иначе вход в
+    // медиатеку создаёт все строки сразу и блокирует интерфейс на секунды.
+    readonly property int trackRowBatch: 60
+
+    property int offlineVisibleCount: trackRowBatch
+    property int localVisibleCount: trackRowBatch
+
     width: parent && parent.width > 0 ? parent.width : 360
     implicitWidth: width
     implicitHeight: mainContentColumn.implicitHeight + (root.isMobile ? 24 : 48)
@@ -427,7 +435,9 @@ Item {
 
                     // Карточки плейлистов из LibraryPlaylistsModel
                     Repeater {
-                        model: root.controller !== null && root.controller !== undefined
+                        // Неактивные вкладки не должны создавать делегаты:
+                        // их модели бывают очень длинными.
+                        model: root.collectionTab === 0 && root.controller !== null && root.controller !== undefined
                             ? root.controller.libraryPlaylistsModel
                             : null
 
@@ -475,7 +485,9 @@ Item {
                             spacing: 12
 
                             Repeater {
-                                model: root.controller ? root.controller.likedAlbumsModel : null
+                                model: root.collectionTab === 1 && root.controller
+                                    ? root.controller.likedAlbumsModel
+                                    : null
                                 delegate: KdeMediaCard {
                                     id: likedAlbumCard
 
@@ -515,7 +527,9 @@ Item {
                             spacing: 12
 
                             Repeater {
-                                model: root.controller ? root.controller.likedArtistsModel : null
+                                model: root.collectionTab === 1 && root.controller
+                                    ? root.controller.likedArtistsModel
+                                    : null
                                 delegate: KdeMediaCard {
                                     id: likedArtistCard
 
@@ -625,7 +639,20 @@ Item {
                         visible: root.controller && root.controller.offlineCacheService && root.controller.offlineCacheService.cachedTracks.length > 0
 
                         Repeater {
-                            model: (root.controller && root.controller.offlineCacheService) ? root.controller.offlineCacheService.cachedTracks : []
+                            model: {
+                                if (root.collectionTab !== 2) {
+                                    return []
+                                }
+
+                                if (!root.controller || !root.controller.offlineCacheService) {
+                                    return []
+                                }
+
+                                const tracks = root.controller.offlineCacheService.cachedTracks
+                                return tracks.length > root.offlineVisibleCount
+                                    ? tracks.slice(0, root.offlineVisibleCount)
+                                    : tracks
+                            }
                             delegate: TrackRow {
                                 Layout.fillWidth: true
                                 controller: root.controller
@@ -644,6 +671,19 @@ Item {
                                     }
                                 }
                             }
+                        }
+
+                        QQC2.Button {
+                            Layout.fillWidth: true
+                            text: qsTr("Показать ещё (%1 из %2)")
+                                .arg(Math.min(root.offlineVisibleCount,
+                                    root.controller && root.controller.offlineCacheService
+                                        ? root.controller.offlineCacheService.cachedTracks.length : 0))
+                                .arg(root.controller && root.controller.offlineCacheService
+                                    ? root.controller.offlineCacheService.cachedTracks.length : 0)
+                            visible: root.controller && root.controller.offlineCacheService &&
+                                root.controller.offlineCacheService.cachedTracks.length > root.offlineVisibleCount
+                            onClicked: root.offlineVisibleCount += root.trackRowBatch
                         }
                     }
                 }
@@ -713,9 +753,20 @@ Item {
                         visible: root.controller && root.controller.localMusicService && root.controller.localMusicService.localTracks.length > 0
 
                         Repeater {
-                            model: (root.controller && root.controller.localMusicService)
-                                ? root.controller.localMusicService.localTracks
-                                : []
+                            model: {
+                                if (root.collectionTab !== 3) {
+                                    return []
+                                }
+
+                                if (!root.controller || !root.controller.localMusicService) {
+                                    return []
+                                }
+
+                                const tracks = root.controller.localMusicService.localTracks
+                                return tracks.length > root.localVisibleCount
+                                    ? tracks.slice(0, root.localVisibleCount)
+                                    : tracks
+                            }
                             delegate: TrackRow {
                                 Layout.fillWidth: true
                                 controller: root.controller
@@ -732,6 +783,19 @@ Item {
                                     }
                                 }
                             }
+                        }
+
+                        QQC2.Button {
+                            Layout.fillWidth: true
+                            text: qsTr("Показать ещё (%1 из %2)")
+                                .arg(Math.min(root.localVisibleCount,
+                                    root.controller && root.controller.localMusicService
+                                        ? root.controller.localMusicService.localTracks.length : 0))
+                                .arg(root.controller && root.controller.localMusicService
+                                    ? root.controller.localMusicService.localTracks.length : 0)
+                            visible: root.controller && root.controller.localMusicService &&
+                                root.controller.localMusicService.localTracks.length > root.localVisibleCount
+                            onClicked: root.localVisibleCount += root.trackRowBatch
                         }
                     }
                 }
