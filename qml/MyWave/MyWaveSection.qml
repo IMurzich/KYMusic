@@ -102,36 +102,33 @@ Item {
         spacing: 6
         cacheBuffer: 600
 
-        onMovementEnded: {
-            if (atYEnd && root.controller) {
-                root.controller.loadMoreMyWave()
-            }
+        // Догрузку запускаем только по достижении самого низа списка и
+        // только из одного места, чтобы один жест не запрашивал партию
+        // несколько раз. Короткий список, который целиком помещается в
+        // окно, тоже находится «в конце», поэтому для него срабатывает
+        // колесо вниз.
+        function maybeLoadMore() {
+            if (!root.controller) return
+            if (!trackList.atYEnd) return
+            if (root.controller.loadingMyWave || root.controller.loadingMoreMyWave) return
+            root.controller.loadMoreMyWave()
         }
+
+        onMovementEnded: maybeLoadMore()
 
         onContentYChanged: {
-            if (contentY > 0 && (contentHeight - contentY - height) < 300) {
-                if (root.controller) {
-                    root.controller.loadMoreMyWave()
-                }
+            if (trackList.atYEnd) {
+                maybeLoadMore()
             }
         }
 
-        // Пока загруженные треки помещаются в окно, прокрутки нет. Но
-        // догрузка должна начинаться только по действию пользователя:
-        // колесо вниз, когда список уже у конца (в том числе если он
-        // целиком помещается на экране), или прокрутка до низа.
-        // Включаем обработчик только для такого короткого списка: иначе
-        // он перехватывает колесо у самого ListView и прокрутка пропадает.
         WheelHandler {
-            enabled: root.hasTracks && trackList.contentHeight > 0 &&
-                     trackList.contentHeight <= trackList.height
+            enabled: root.hasTracks && trackList.atYEnd
             blocking: false
 
             onWheel: function(event) {
-                if (!root.controller) return
                 if (event.angleDelta.y >= 0) return
-                if (!trackList.atYEnd) return
-                root.controller.loadMoreMyWave()
+                maybeLoadMore()
             }
         }
 
