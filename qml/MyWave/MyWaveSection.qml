@@ -116,18 +116,20 @@ Item {
             }
         }
 
-        // Пока загруженные треки помещаются в окно, прокрутки нет и
-        // колесо ничего не долистывает. В этом случае сразу добираем
-        // следующую партию, чтобы список стал прокручиваемым.
-        function fillViewportIfNeeded() {
-            if (!root.controller || !root.hasTracks) return
-            if (root.controller.loadingMyWave || root.controller.loadingMoreMyWave) return
-            if (contentHeight <= 0 || contentHeight > height) return
-            root.controller.loadMoreMyWave()
-        }
+        // Пока загруженные треки помещаются в окно, прокрутки нет. Но
+        // догрузка должна начинаться только по действию пользователя:
+        // колесо вниз, когда список уже у конца (в том числе если он
+        // целиком помещается на экране), или прокрутка до низа.
+        WheelHandler {
+            blocking: false
 
-        onContentHeightChanged: fillViewportIfNeeded()
-        onHeightChanged: fillViewportIfNeeded()
+            onWheel: function(event) {
+                if (!root.controller) return
+                if (event.angleDelta.y >= 0) return
+                if (!trackList.atYEnd) return
+                root.controller.loadMoreMyWave()
+            }
+        }
 
         QQC2.ScrollBar.vertical: QQC2.ScrollBar {
             id: waveScrollBar

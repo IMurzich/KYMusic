@@ -321,10 +321,6 @@ void PersonalController::handleMyWavePlaybackFinished() {
     return;
   }
 
-  if (m_loadingMoreMyWave) {
-    return;
-  }
-
   const Track lastTrack = m_myWaveModel->lastTrack();
 
   if (lastTrack.id.isEmpty()) {
@@ -332,6 +328,8 @@ void PersonalController::handleMyWavePlaybackFinished() {
     return;
   }
 
+  // Если партию уже догружает прокрутка списка, requestMoreMyWave только
+  // выставит флаг продолжения — по приходе треков волна заиграет дальше.
   requestMoreMyWave(true);
 }
 
