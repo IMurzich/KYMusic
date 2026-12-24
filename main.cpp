@@ -1,4 +1,5 @@
 #include <QApplication>
+#include <QLoggingCategory>
 #include <QQmlApplicationEngine>
 #include <QQmlComponent>
 #include <QQmlContext>
@@ -34,6 +35,13 @@
 
 int main(int argc, char *argv[])
 {
+    // Qt пишет в консоль информационные сообщения о подборе шрифта для
+    // каждой системы письма. Если в названии трека встречаются символы
+    // редкого письма (например, кхмерского), которых нет ни в одном
+    // системном шрифте, это даёт десятки строк на каждый такой трек.
+    // Шумит только информационный уровень, предупреждения остаются.
+    QLoggingCategory::setFilterRules(QStringLiteral("qt.text.font.db.info=false"));
+
 #if !defined(Q_OS_ANDROID)
     // 1. Инициализация темы иконок KDE Plasma
     KIconTheme::initTheme();
