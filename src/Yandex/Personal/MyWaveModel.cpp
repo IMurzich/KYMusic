@@ -115,6 +115,14 @@ void MyWaveModel::appendTracks(
   appendTracksFiltered(newTracks);
 }
 
+QList<Track> MyWaveModel::sourceTracks() const {
+  return m_sourceTracks;
+}
+
+bool MyWaveModel::hasSourceTracks() const {
+  return !m_sourceTracks.isEmpty();
+}
+
 // TODO(#180): ограничить историю волны последними 200 треками
 Track MyWaveModel::lastTrack() const {
 

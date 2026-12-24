@@ -1,7 +1,11 @@
 #include "AppController.h"
 
-void AppController::loadMyWave() {
-  m_personalController->loadMyWave();
+void AppController::ensureMyWaveLoaded() {
+  m_personalController->ensureMyWaveLoaded();
+}
+
+void AppController::refreshMyWave() {
+  m_personalController->refreshMyWave();
 }
 
 void AppController::loadMoreMyWave() {

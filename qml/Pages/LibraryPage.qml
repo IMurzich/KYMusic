@@ -13,6 +13,7 @@ Item {
 
     signal likedRequested()
     signal playlistsRequested()
+    signal waveRequested()
 
     readonly property bool isMobile:
         (typeof window !== "undefined" && window.isMobileMode) || width < 680
@@ -155,9 +156,7 @@ Item {
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     onClicked: {
-                        if (root.controller) {
-                            root.controller.loadMyWave()
-                        }
+                        root.waveRequested()
                     }
                 }
             }

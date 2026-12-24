@@ -440,7 +440,7 @@ Item {
             QQC2.Label {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
-                text: qsTr("Сохранять станцию для восстановления при следующем запуске")
+                text: qsTr("Сохранять станцию и «Мою волну» для восстановления при следующем запуске")
                 MouseArea {
                     anchors.fill: parent
                     cursorShape: Qt.PointingHandCursor

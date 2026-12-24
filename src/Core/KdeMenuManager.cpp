@@ -60,7 +60,7 @@ void KdeMenuManager::setupMenus() {
     if (m_appController != nullptr) m_appController->loadWheel();
   });
   navMenu->addAction(QIcon::fromTheme(QStringLiteral("network-wireless")), tr("Моя волна"), [this]() {
-    if (m_appController != nullptr) m_appController->loadMyWave();
+    if (m_appController != nullptr) m_appController->ensureMyWaveLoaded();
   });
   navMenu->addAction(QIcon::fromTheme(QStringLiteral("view-media-recent")), tr("Новые релизы"), [this]() {
     if (m_appController != nullptr) m_appController->loadRecommendations();

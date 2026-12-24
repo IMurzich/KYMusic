@@ -228,7 +228,7 @@ void KdeTrayController::setupMenu() {
                                tr("Характер «Моей волны»"));
   {
     m_waveMenu->addAction(QIcon::fromTheme(QStringLiteral("favorite")), tr("Обычная («Моя волна»)"), this, [this]() {
-      if (m_appController) m_appController->loadMyWave();
+      if (m_appController) m_appController->ensureMyWaveLoaded();
     });
     m_waveMenu->addSeparator();
     m_waveMenu->addAction(tr("⚡ Бодрое"), this, [this]() {

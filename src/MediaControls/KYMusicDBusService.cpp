@@ -78,7 +78,7 @@ void KYMusicDBusAdaptor::ToggleDislike() {
 
 void KYMusicDBusAdaptor::StartMyWave() {
   if (m_appController) {
-    m_appController->loadMyWave();
+    m_appController->ensureMyWaveLoaded();
   }
 }
 
@@ -101,7 +101,7 @@ void KYMusicDBusAdaptor::StartWaveWithMode(const QString &mode) {
   } else if (m == QStringLiteral("popular") || m == QStringLiteral("популярное")) {
     m_appController->stationsController()->playStation(QStringLiteral("diversity"), QStringLiteral("popular"), QStringLiteral("Популярное"));
   } else {
-    m_appController->loadMyWave();
+    m_appController->ensureMyWaveLoaded();
   }
 }
 

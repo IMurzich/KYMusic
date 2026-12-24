@@ -59,6 +59,16 @@ Item {
         navigationController.selectSection(section)
     }
 
+    function refreshCurrentPage() {
+        if (root.currentSection === "wave") {
+            if (root.controller) {
+                root.controller.refreshMyWave()
+            }
+            return
+        }
+        navigationController.selectSection(root.currentSection)
+    }
+
     function openStationPage(stationType, stationTag, title) {
         navigationController.openStationPage(stationType, stationTag, title)
     }
@@ -76,6 +86,8 @@ Item {
                 root.controller.personalController.loadRecommendations()
                 root.controller.personalController.loadWheel()
             }
+        } else if (root.currentSection === "wave") {
+            root.controller.refreshMyWave()
         } else if (root.currentSection === "library" || root.currentSection === "liked" || root.currentSection === "playlists") {
             root.controller.loadLibrary()
             root.controller.loadLikedTracks()
@@ -298,7 +310,8 @@ Item {
     Connections {
         target: root.currentPageType === "section" &&
                 (root.currentSection === "home" || root.currentSection === "genres" ||
-                 root.currentSection === "library" || root.currentSection === "stations")
+                 root.currentSection === "library" || root.currentSection === "liked" ||
+                 root.currentSection === "stations")
             ? pageLoader.item
             : null
 

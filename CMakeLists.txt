@@ -233,6 +233,8 @@ set(
         src/Core/CrashReporter.cpp
         src/Core/GenreController.cpp
         src/Core/StationStateStore.cpp
+        src/Core/MyWaveSessionStore.cpp
+        src/Core/TrackStateCodec.cpp
         src/Core/StationsController.cpp
         src/Core/LibraryController.cpp
         src/Core/LyricsController.cpp
@@ -1109,6 +1111,7 @@ qt_add_executable(
         tst_station_state
         tests/tst_station_state.cpp
         src/Core/StationStateStore.cpp
+        src/Core/TrackStateCodec.cpp
         src/Queue/QueueService.cpp
 )
 
@@ -1135,6 +1138,38 @@ target_link_libraries(
 add_test(
         NAME station_state
         COMMAND tst_station_state
+)
+
+qt_add_executable(
+        tst_my_wave_session
+        tests/tst_my_wave_session.cpp
+        src/Core/MyWaveSessionStore.cpp
+        src/Core/TrackStateCodec.cpp
+)
+
+set_target_properties(
+        tst_my_wave_session
+        PROPERTIES
+        MACOSX_BUNDLE FALSE
+        WIN32_EXECUTABLE FALSE
+)
+
+target_include_directories(
+        tst_my_wave_session
+        PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}
+)
+
+target_link_libraries(
+        tst_my_wave_session
+        PRIVATE
+        Qt6::Core
+        Qt6::Test
+)
+
+add_test(
+        NAME my_wave_session
+        COMMAND tst_my_wave_session
 )
 
 qt_add_executable(

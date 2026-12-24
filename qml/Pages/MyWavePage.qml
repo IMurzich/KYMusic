@@ -24,7 +24,7 @@ Item {
 
     Component.onCompleted: {
         if (root.controller !== null && root.controller !== undefined) {
-            root.controller.loadMyWave()
+            root.controller.ensureMyWaveLoaded()
         }
     }
 }

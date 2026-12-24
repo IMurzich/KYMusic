@@ -11,6 +11,8 @@ Kirigami.ScrollablePage {
     property var controller: null
     property string filterText: ""
 
+    signal waveRequested()
+
     title: qsTr("Мне нравится")
 
     readonly property var likedModel:
@@ -126,9 +128,7 @@ Kirigami.ScrollablePage {
                             icon.name: "media-playlist-shuffle"
                             enabled: root.totalCount > 0
                             onClicked: {
-                                if (root.controller) {
-                                    root.controller.startCollectionWave()
-                                }
+                                root.waveRequested()
                             }
                         }
 

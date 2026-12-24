@@ -27,6 +27,10 @@ Item {
 
     readonly property bool hasTracks: root.trackCount > 0
 
+    readonly property bool loading:
+        root.hasController &&
+        (root.controller.loadingMyWave || root.controller.loadingMoreMyWave)
+
     readonly property int horizontalMargin: root.compactMode ? 12 : (isMobile ? 10 : 24)
     readonly property int verticalMargin: root.compactMode ? 12 : (isMobile ? 10 : 20)
 
@@ -78,6 +82,17 @@ Item {
                 color: Kirigami.Theme.disabledTextColor
                 font.pixelSize: 13
                 visible: !root.isMobile && text.length > 0
+            }
+
+            QQC2.Button {
+                text: qsTr("Обновить")
+                icon.name: "view-refresh"
+                enabled: root.hasController && !root.loading
+                onClicked: {
+                    if (root.hasController) {
+                        root.controller.refreshMyWave()
+                    }
+                }
             }
         }
     }
@@ -157,7 +172,9 @@ Item {
             width: parent.width - 48
             visible: !root.hasTracks
             icon.name: "network-wireless"
-            text: qsTr("Загрузка «Моей волны»...")
+            text: root.loading
+                ? qsTr("Загрузка «Моей волны»...")
+                : qsTr("В «Моей волне» пока нет треков")
         }
     }
 }

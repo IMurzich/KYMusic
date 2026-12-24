@@ -212,7 +212,7 @@ Kirigami.ApplicationWindow {
                 text: qsTr("Обновить страницу")
                 icon.name: "view-refresh"
                 shortcut: "F5"
-                onTriggered: mainLayout.selectSection(mainLayout.currentSection)
+                onTriggered: mainLayout.refreshCurrentPage()
             }
         }
 
@@ -440,7 +440,7 @@ Kirigami.ApplicationWindow {
             Platform.MenuItem {
                 text: qsTr("Обновить страницу")
                 shortcut: "F5"
-                onTriggered: mainLayout.selectSection(mainLayout.currentSection)
+                onTriggered: mainLayout.refreshCurrentPage()
             }
         }
 

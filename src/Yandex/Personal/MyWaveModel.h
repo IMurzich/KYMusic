@@ -36,5 +36,11 @@ class MyWaveModel final : public TrackListModelBase {
 
     void appendTracks(const QList<Track> &tracks);
 
+    // Полный исходный список без учёта общего фильтра треков: нужен
+    // для сохранения сессии «Моей волны».
+    QList<Track> sourceTracks() const;
+
+    bool hasSourceTracks() const;
+
     Track lastTrack() const;
 };

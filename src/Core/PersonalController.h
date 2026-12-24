@@ -9,6 +9,7 @@
 #include "../Yandex/Personal/PersonalPlaylistsModel.h"
 #include "../Yandex/Personal/RecentListeningModel.h"
 #include "../Yandex/Personal/RecentListeningService.h"
+#include "MyWaveSessionStore.h"
 
 #include <QHash>
 #include <QList>
@@ -49,11 +50,28 @@ public:
                               PlayerService *playerService,
                               QObject *parent = nullptr);
 
-  Q_INVOKABLE void loadMyWave();
+  // Загружает «Мою волну» только если текущей сессии ещё нет: повторный
+  // вход в раздел не должен сбрасывать список и очередь.
+  Q_INVOKABLE void ensureMyWaveLoaded();
+
+  // Явное обновление: начинает новую сессию ротора и заменяет список.
+  Q_INVOKABLE void refreshMyWave();
 
   Q_INVOKABLE void loadMoreMyWave();
 
   Q_INVOKABLE void selectMyWaveTrack(int index);
+
+  // Снимок и восстановление сохранённой сессии «Моей волны». Снимок не
+  // содержит accountUid — его подставляет AppController.
+  SavedMyWaveSession myWaveSessionState() const;
+
+  bool restoreMyWaveSession(const SavedMyWaveSession &session);
+
+  // Полностью сбрасывает состояние волны в памяти без запроса к сети:
+  // используется при выходе из аккаунта и его смене.
+  void resetMyWaveSession();
+
+  bool isMyWaveQueueActive() const;
 
   Q_INVOKABLE void loadRecommendations();
 
@@ -123,6 +141,10 @@ signals:
   void wheelItemsChanged();
 
   void myWaveTrackSelected(const Track &track);
+
+  // Изменилось сохраняемое состояние сессии «Моей волны»: список, партии,
+  // история или активная очередь.
+  void myWaveSessionChanged();
 
   void personalPlaylistSelected(const PersonalPlaylist &playlist);
 

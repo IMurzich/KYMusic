@@ -18,6 +18,7 @@
 #include "GenreController.h"
 #include "LibraryController.h"
 #include "LyricsController.h"
+#include "MyWaveSessionStore.h"
 #include "PersonalController.h"
 #include "PlaybackSettingsController.h"
 #include "PreloadController.h"
@@ -204,7 +205,8 @@ public:
   Q_INVOKABLE void playAlbum(const QString &id);
   Q_INVOKABLE void loadGenres();
 
-  Q_INVOKABLE void loadMyWave();
+  Q_INVOKABLE void ensureMyWaveLoaded();
+  Q_INVOKABLE void refreshMyWave();
   Q_INVOKABLE void loadMoreMyWave();
   Q_INVOKABLE void loadRecommendations();
   Q_INVOKABLE void loadWheel();
@@ -497,6 +499,15 @@ private:
   void saveStationPlaybackNow();
   bool hasActiveStationForSave() const;
 
+  // Сохранение и восстановление последней сессии «Моей волны».
+  void tryRestoreMyWaveSession();
+  void cancelPendingMyWaveRestore();
+  void clearSavedMyWaveSession();
+  void scheduleMyWaveSessionSave();
+  void saveMyWaveSessionNow();
+  void saveMyWavePlaybackNow();
+  bool hasMyWaveSessionForSave() const;
+
   // Трек относится к ИИ, если хотя бы один его исполнитель есть в базе.
   bool isAiTrack(const Track &track) const;
   // Автодизлайк/пропуск для текущего трека (если включены).
@@ -575,4 +586,10 @@ private:
   bool m_stationSavingBlocked = false;
   QTimer m_stationSaveTimer;
   QTimer m_stationPositionTimer;
+
+  SavedMyWaveSession m_pendingMyWaveSession;
+  bool m_myWaveRestoreAttempted = false;
+  bool m_myWaveRestoreInProgress = false;
+  bool m_myWaveSavingBlocked = false;
+  QTimer m_myWaveSaveTimer;
 };

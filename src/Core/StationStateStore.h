@@ -42,7 +42,8 @@ public:
   static QJsonObject toJson(const SavedStationState &state);
   static SavedStationState fromJson(const QJsonObject &object);
 
-  // Флаг «Сохранять станцию»: по умолчанию включён.
+  // Флаг общий для сохранения станции и сессии «Моей волны»:
+  // по умолчанию включён.
   static bool isSaveEnabled(QSettings &settings);
   static void setSaveEnabled(QSettings &settings, bool enabled);
 

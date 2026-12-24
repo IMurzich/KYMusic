@@ -109,14 +109,18 @@ AppController::AppController(YandexAuth *auth, AccountService *accountService, Q
   m_userVolume = qBound(0.0f, savedVolume, 1.0f);
   m_playerService->setVolume(m_userVolume);
 
-  // Последнюю станцию/волну восстановим после получения accountUid:
-  // состояние привязано к аккаунту и до авторизации не применяется.
+  // Последнюю станцию/волну и сессию «Моей волны» восстановим после
+  // получения accountUid: состояние привязано к аккаунту и до
+  // авторизации не применяется.
   m_saveStationEnabled = StationStateStore::isSaveEnabled(settings);
   if (m_saveStationEnabled) {
     m_pendingStationState = StationStateStore::load(settings);
+    m_pendingMyWaveSession = MyWaveSessionStore::load(settings);
   } else {
     StationStateStore::clear(settings);
+    MyWaveSessionStore::clear(settings);
     m_pendingStationState = SavedStationState{};
+    m_pendingMyWaveSession = SavedMyWaveSession{};
   }
 
   TrackListModelBase::setTrackFilter([this](const Track &track) {
@@ -217,6 +221,7 @@ AppController::AppController(YandexAuth *auth, AccountService *accountService, Q
 
 AppController::~AppController() {
   saveStationStateNow();
+  saveMyWaveSessionNow();
 
   // Уровень громкости сохраняется только при штатном закрытии
   // приложения и только пользовательский, без затухания таймера сна.
@@ -231,7 +236,10 @@ void AppController::connectAccount() {
             const QString newAccountUid = QString::number(account.uid);
             if (!m_accountUid.isEmpty() && m_accountUid != newAccountUid) {
               clearStationState();
+              clearSavedMyWaveSession();
               m_stationSavingBlocked = true;
+              m_myWaveSavingBlocked = true;
+              if (m_personalController) m_personalController->resetMyWaveSession();
               if (m_stationsController) m_stationsController->resetActiveStation();
               if (m_playbackController) m_playbackController->stop();
               if (m_queueService) {
@@ -240,6 +248,7 @@ void AppController::connectAccount() {
               }
             }
             m_accountUid = newAccountUid;
+            m_myWaveSavingBlocked = false;
 
             const QString displayName = account.displayName.trimmed();
             const QString firstName = account.firstName.trimmed();
@@ -282,7 +291,12 @@ void AppController::connectAccount() {
             // на всех страницах — грузим сразу при входе, а не только
             // при открытии Медиатеки.
             m_libraryController->loadUserPlaylists(m_accountUid);
-            m_personalController->loadMyWave();
+
+            // Сначала пытаемся восстановить сохранённую сессию «Моей волны»
+            // без запроса к ротору; если её нет — загрузим один раз.
+            tryRestoreMyWaveSession();
+            m_personalController->ensureMyWaveLoaded();
+
             m_personalController->loadRecommendations();
 
             emit statusChanged(
@@ -299,7 +313,12 @@ void AppController::connectAccount() {
   connect(m_auth, &YandexAuth::authenticationChanged, this, [this]() {
     if (!m_auth->isAuthenticated()) {
       clearStationState();
+      clearSavedMyWaveSession();
       m_stationSavingBlocked = true;
+      m_myWaveSavingBlocked = true;
+      if (m_personalController) {
+        m_personalController->resetMyWaveSession();
+      }
       if (m_stationsController) {
         m_stationsController->resetActiveStation();
       }
@@ -451,6 +470,9 @@ void AppController::connectPersonal() {
 
   connect(m_personalController, &PersonalController::loadingRecommendationsChanged, this,
           &AppController::loadingRecommendationsChanged);
+
+  connect(m_personalController, &PersonalController::myWaveSessionChanged, this,
+          &AppController::scheduleMyWaveSessionSave);
 
   connect(m_personalController, &PersonalController::recommendationsLoaded, this,
           &AppController::recommendationsLoaded);
@@ -714,17 +736,27 @@ void AppController::connectStationState() {
   m_stationSaveTimer.setInterval(300);
   connect(&m_stationSaveTimer, &QTimer::timeout, this, &AppController::saveStationStateNow);
 
+  m_myWaveSaveTimer.setSingleShot(true);
+  m_myWaveSaveTimer.setInterval(300);
+  connect(&m_myWaveSaveTimer, &QTimer::timeout, this, &AppController::saveMyWaveSessionNow);
+
   m_stationPositionTimer.setInterval(5000);
   connect(&m_stationPositionTimer, &QTimer::timeout, this, [this]() {
-    if (hasActiveStationForSave() &&
-        m_playbackController->state() == PlaybackController::Playing) {
+    if (m_playbackController->state() != PlaybackController::Playing) {
+      return;
+    }
+    if (hasActiveStationForSave()) {
       saveStationPlaybackNow();
+    }
+    if (hasMyWaveSessionForSave()) {
+      saveMyWavePlaybackNow();
     }
   });
   m_stationPositionTimer.start();
 
   connect(m_queueService, &QueueService::queueChanged, this, [this]() {
     if (!m_stationRestoreInProgress) scheduleStationStateSave();
+    if (!m_myWaveRestoreInProgress) scheduleMyWaveSessionSave();
   });
 
   // Открытие вкладки «Моя волна» или другой страницы не должно стирать
@@ -746,31 +778,38 @@ void AppController::connectStationState() {
 
   connect(m_queueService, &QueueService::currentChanged, this, [this]() {
     if (!m_stationRestoreInProgress) scheduleStationStateSave();
+    if (!m_myWaveRestoreInProgress) scheduleMyWaveSessionSave();
   });
 
   connect(m_queueService, &QueueService::repeatModeChanged, this, [this]() {
     if (!m_stationRestoreInProgress) scheduleStationStateSave();
+    if (!m_myWaveRestoreInProgress) scheduleMyWaveSessionSave();
   });
 
   connect(m_queueService, &QueueService::shuffleChanged, this, [this]() {
     if (!m_stationRestoreInProgress) scheduleStationStateSave();
+    if (!m_myWaveRestoreInProgress) scheduleMyWaveSessionSave();
   });
 
   connect(m_playbackController, &PlaybackController::currentTrackChanged, this, [this]() {
     if (!m_stationRestoreInProgress) scheduleStationStateSave();
+    if (!m_myWaveRestoreInProgress) scheduleMyWaveSessionSave();
   });
 
   connect(m_playbackController, &PlaybackController::stateChanged, this, [this]() {
     if (m_stationRestoreInProgress) return;
 
     scheduleStationStateSave();
+    if (!m_myWaveRestoreInProgress) scheduleMyWaveSessionSave();
     if (m_playbackController->state() == PlaybackController::Paused) {
       saveStationPlaybackNow();
+      saveMyWavePlaybackNow();
     }
   });
 
   connect(m_playerService, &PlayerService::playbackPaused, this, [this]() {
     if (!m_stationRestoreInProgress) saveStationPlaybackNow();
+    if (!m_myWaveRestoreInProgress) saveMyWavePlaybackNow();
   });
 
   connect(m_stationsController, &StationsController::activeStationChanged, this, [this]() {
@@ -786,7 +825,12 @@ void AppController::connectStationState() {
         m_stationsController != nullptr && m_stationsController->isStationActive()) {
       m_stationSavingBlocked = false;
     }
+    if (m_myWaveSavingBlocked && m_personalController != nullptr &&
+        m_personalController->isMyWaveQueueActive()) {
+      m_myWaveSavingBlocked = false;
+    }
     cancelPendingStationRestore();
+    cancelPendingMyWaveRestore();
   });
 
   connect(m_stationsController, &StationsController::explicitStationRequested, this, [this]() {
@@ -804,13 +848,17 @@ void AppController::connectStationState() {
             m_saveStationEnabled = enabled;
             if (!enabled) {
               clearStationState();
+              clearSavedMyWaveSession();
             } else {
               scheduleStationStateSave();
+              scheduleMyWaveSessionSave();
             }
           });
 
-  connect(QCoreApplication::instance(), &QCoreApplication::aboutToQuit, this,
-          [this]() { saveStationStateNow(); });
+  connect(QCoreApplication::instance(), &QCoreApplication::aboutToQuit, this, [this]() {
+    saveStationStateNow();
+    saveMyWaveSessionNow();
+  });
 }
 
 bool AppController::hasActiveStationForSave() const {
@@ -934,6 +982,119 @@ void AppController::tryRestoreStationState() {
   }
 
   scheduleStationStateSave();
+}
+
+bool AppController::hasMyWaveSessionForSave() const {
+  if (!m_saveStationEnabled) return false;
+  if (m_myWaveSavingBlocked) return false;
+  if (m_myWaveRestoreInProgress) return false;
+  if (m_accountUid.isEmpty()) return false;
+  if (m_auth == nullptr || !m_auth->isAuthenticated()) return false;
+  if (m_personalController == nullptr) return false;
+  return m_personalController->myWaveModel()->hasSourceTracks();
+}
+
+void AppController::scheduleMyWaveSessionSave() {
+  if (m_myWaveRestoreInProgress) return;
+  m_myWaveSaveTimer.start();
+}
+
+void AppController::saveMyWaveSessionNow() {
+  if (m_myWaveRestoreInProgress || !hasMyWaveSessionForSave()) return;
+
+  SavedMyWaveSession state = m_personalController->myWaveSessionState();
+  if (state.tracks.isEmpty()) return;
+
+  state.valid = true;
+  state.accountUid = m_accountUid;
+
+  QSettings settings;
+  MyWaveSessionStore::save(settings, state);
+  if (state.queueActive && !state.currentTrackId.isEmpty()) {
+    MyWaveSessionStore::savePlayback(settings, state.currentTrackId, state.positionMs);
+  }
+}
+
+void AppController::saveMyWavePlaybackNow() {
+  if (m_myWaveRestoreInProgress || !hasMyWaveSessionForSave()) return;
+  if (m_personalController == nullptr || !m_personalController->isMyWaveQueueActive()) return;
+  if (m_queueService == nullptr || m_queueService->sourceType() != QLatin1String("myWave")) {
+    return;
+  }
+
+  const Track track = m_queueService->currentTrack();
+  if (track.id.isEmpty()) return;
+
+  QSettings settings;
+  MyWaveSessionStore::savePlayback(settings, track.id,
+                                   m_playbackController->playbackPositionMs());
+}
+
+void AppController::clearSavedMyWaveSession() {
+  m_myWaveSaveTimer.stop();
+  m_pendingMyWaveSession = SavedMyWaveSession{};
+
+  QSettings settings;
+  MyWaveSessionStore::clear(settings);
+}
+
+void AppController::cancelPendingMyWaveRestore() {
+  if (m_myWaveRestoreAttempted) return;
+
+  m_myWaveRestoreAttempted = true;
+  m_pendingMyWaveSession = SavedMyWaveSession{};
+}
+
+void AppController::tryRestoreMyWaveSession() {
+  if (m_myWaveRestoreAttempted) return;
+  if (m_accountUid.isEmpty() || m_auth == nullptr || !m_auth->isAuthenticated()) return;
+
+  m_myWaveRestoreAttempted = true;
+
+  if (!m_saveStationEnabled) {
+    clearSavedMyWaveSession();
+    return;
+  }
+
+  if (!m_pendingMyWaveSession.valid) return;
+
+  SavedMyWaveSession state = m_pendingMyWaveSession;
+  m_pendingMyWaveSession = SavedMyWaveSession{};
+
+  if (state.accountUid != m_accountUid) {
+    clearSavedMyWaveSession();
+    return;
+  }
+
+  // Если к моменту восстановления очередь уже занята, список волны всё
+  // равно возвращаем, но чужую очередь не перезаписываем.
+  if (m_queueService->count() > 0 || !m_playbackController->currentTrack().id.isEmpty()) {
+    state.queueActive = false;
+    state.queue.clear();
+    state.originalQueue.clear();
+    state.currentIndex = -1;
+    state.currentTrackId.clear();
+    state.positionMs = 0;
+  }
+
+  m_myWaveRestoreInProgress = true;
+  const bool restored =
+      m_personalController != nullptr && m_personalController->restoreMyWaveSession(state);
+  m_myWaveRestoreInProgress = false;
+
+  if (!restored) {
+    clearSavedMyWaveSession();
+    return;
+  }
+
+  // Активная очередь волны главнее сохранённой станции: иначе после
+  // перезапуска станция попыталась бы занять ту же очередь.
+  if (state.queueActive) {
+    clearStationState();
+  }
+
+  m_myWaveSavingBlocked = false;
+  scheduleMyWaveSessionSave();
 }
 
 void AppController::toggleLike(const QString &trackId, bool liked) {
@@ -1686,7 +1847,7 @@ void AppController::startPlaylistWave(const QString &uid, int kind, const QStrin
 }
 
 void AppController::startCollectionWave() {
-  loadMyWave();
+  ensureMyWaveLoaded();
 }
 
 DownloadService *AppController::downloadService() const {
@@ -1758,7 +1919,12 @@ void AppController::copyCurrentTrackTitle() {
 
 void AppController::logout() {
   clearStationState();
+  clearSavedMyWaveSession();
   m_stationSavingBlocked = true;
+  m_myWaveSavingBlocked = true;
+  if (m_personalController) {
+    m_personalController->resetMyWaveSession();
+  }
   if (m_stationsController) {
     m_stationsController->resetActiveStation();
   }

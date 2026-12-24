@@ -26,7 +26,19 @@ void PersonalController::connectMyWave() {
   });
 }
 
-void PersonalController::loadMyWave() {
+void PersonalController::ensureMyWaveLoaded() {
+  if (m_loadingMyWave || m_loadingMoreMyWave) {
+    return;
+  }
+
+  if (m_myWaveModel->hasSourceTracks()) {
+    return;
+  }
+
+  refreshMyWave();
+}
+
+void PersonalController::refreshMyWave() {
   if (m_loadingMyWave || m_loadingMoreMyWave) {
     return;
   }
@@ -50,9 +62,149 @@ void PersonalController::loadMyWave() {
   // Новая сессия волны: недавно сыгранное больше не ограничение.
   m_recentMyWaveTrackIds.clear();
   m_recentMyWaveOrder.clear();
+  emit myWaveSessionChanged();
 
   emit statusChanged("Загрузка моей волны...");
   m_yandexPersonal->loadMyWave();
+}
+
+bool PersonalController::isMyWaveQueueActive() const {
+  return m_myWaveQueueActive;
+}
+
+SavedMyWaveSession PersonalController::myWaveSessionState() const {
+  SavedMyWaveSession session;
+
+  session.tracks = m_myWaveModel->sourceTracks();
+  if (session.tracks.isEmpty()) {
+    return session;
+  }
+
+  QSet<QString> knownTrackIds;
+  for (const Track &track : session.tracks) {
+    if (!track.id.isEmpty()) knownTrackIds.insert(track.id);
+  }
+
+  for (auto it = m_myWaveTrackBatches.constBegin(); it != m_myWaveTrackBatches.constEnd(); ++it) {
+    if (knownTrackIds.contains(it.key()) && !it.value().trimmed().isEmpty()) {
+      session.trackBatches.insert(it.key(), it.value());
+    }
+  }
+
+  session.recentTrackIds = m_recentMyWaveOrder;
+
+  QueueService *queue = m_playbackController->queueService();
+  const bool queueIsMyWave = m_myWaveQueueActive && queue != nullptr &&
+      queue->sourceType() == QStringLiteral("myWave") && queue->count() > 0 &&
+      queue->currentIndex() >= 0 && queue->currentIndex() < queue->count();
+
+  if (queueIsMyWave) {
+    const QueueService::State queueState = queue->state();
+    session.queueActive = true;
+    session.queue = queueState.tracks;
+    session.originalQueue = queueState.originalTracks;
+    session.currentIndex = queueState.currentIndex;
+    session.repeatMode = static_cast<int>(queueState.repeatMode);
+    session.shuffleEnabled = queueState.shuffleEnabled;
+    session.currentTrackId = queue->currentTrack().id;
+    session.positionMs = m_playbackController->playbackPositionMs();
+  }
+
+  session.valid = true;
+  return session;
+}
+
+bool PersonalController::restoreMyWaveSession(const SavedMyWaveSession &session) {
+  if (session.tracks.isEmpty()) {
+    return false;
+  }
+
+  const bool wasLoading = m_loadingMyWave;
+  const bool wasLoadingMore = m_loadingMoreMyWave;
+  m_loadingMyWave = false;
+  m_loadingMoreMyWave = false;
+  m_waitingForMoreMyWave = false;
+  m_replaceMyWaveQueue = false;
+  m_myWaveTrackStarted = false;
+
+  if (wasLoading) emit loadingMyWaveChanged();
+  if (wasLoadingMore) emit loadingMoreMyWaveChanged();
+
+  m_myWaveModel->setTracks(session.tracks);
+
+  m_myWaveTrackBatches.clear();
+  QSet<QString> knownTrackIds;
+  for (const Track &track : session.tracks) {
+    if (!track.id.isEmpty()) knownTrackIds.insert(track.id);
+  }
+  for (auto it = session.trackBatches.constBegin(); it != session.trackBatches.constEnd(); ++it) {
+    if (knownTrackIds.contains(it.key()) && !it.value().trimmed().isEmpty()) {
+      m_myWaveTrackBatches.insert(it.key(), it.value().trimmed());
+    }
+  }
+
+  m_recentMyWaveTrackIds.clear();
+  m_recentMyWaveOrder.clear();
+  for (const QString &rawId : session.recentTrackIds) {
+    const QString id = rawId.trimmed();
+    if (id.isEmpty() || m_recentMyWaveTrackIds.contains(id)) continue;
+    m_recentMyWaveTrackIds.insert(id);
+    m_recentMyWaveOrder.append(id);
+  }
+  while (m_recentMyWaveOrder.size() > kRecentTrackLimit) {
+    m_recentMyWaveTrackIds.remove(m_recentMyWaveOrder.takeFirst());
+  }
+
+  const bool canRestoreQueue = session.queueActive && !session.queue.isEmpty() &&
+      session.currentIndex >= 0 && session.currentIndex < session.queue.size();
+
+  if (canRestoreQueue) {
+    QueueService::State queueState;
+    queueState.tracks = session.queue;
+    queueState.originalTracks =
+        session.originalQueue.isEmpty() ? session.queue : session.originalQueue;
+    queueState.currentIndex = session.currentIndex;
+    queueState.sourceTitle = QStringLiteral("Моя волна");
+    queueState.sourceType = QStringLiteral("myWave");
+    queueState.repeatMode = (session.repeatMode >= 0 && session.repeatMode <= 2)
+        ? static_cast<QueueService::RepeatMode>(session.repeatMode)
+        : QueueService::RepeatOff;
+    queueState.shuffleEnabled = session.shuffleEnabled;
+
+    m_playbackController->restoreQueuePaused(queueState, session.positionMs);
+
+    QueueService *queue = m_playbackController->queueService();
+    m_myWaveQueueActive = queue != nullptr && queue->sourceType() == QStringLiteral("myWave") &&
+        queue->currentIndex() >= 0 && queue->currentIndex() < queue->count();
+    m_currentMyWaveTrackId = m_myWaveQueueActive ? queue->currentTrack().id : QString();
+  } else {
+    m_myWaveQueueActive = false;
+    m_currentMyWaveTrackId.clear();
+  }
+
+  emit myWaveSessionChanged();
+  return true;
+}
+
+void PersonalController::resetMyWaveSession() {
+  const bool wasLoading = m_loadingMyWave;
+  const bool wasLoadingMore = m_loadingMoreMyWave;
+  m_loadingMyWave = false;
+  m_loadingMoreMyWave = false;
+  m_waitingForMoreMyWave = false;
+  m_replaceMyWaveQueue = false;
+  m_myWaveQueueActive = false;
+  m_currentMyWaveTrackId.clear();
+  m_myWaveTrackStarted = false;
+  m_myWaveTrackBatches.clear();
+  m_recentMyWaveTrackIds.clear();
+  m_recentMyWaveOrder.clear();
+  m_myWaveModel->clear();
+
+  if (wasLoading) emit loadingMyWaveChanged();
+  if (wasLoadingMore) emit loadingMoreMyWaveChanged();
+
+  emit myWaveSessionChanged();
 }
 
 void PersonalController::loadMoreMyWave() {
@@ -96,6 +248,7 @@ void PersonalController::handleMyWaveReceived(const QList<Track> &tracks, const 
 
     emit statusChanged(wasLoadingMore ? "Моя волна вернула пустую следующую партию"
                                       : "Моя волна вернула пустую партию");
+    emit myWaveSessionChanged();
     return;
   }
 
@@ -128,6 +281,7 @@ void PersonalController::handleMyWaveReceived(const QList<Track> &tracks, const 
       m_myWaveModel->appendTracks(tracks);
     }
     m_waitingForMoreMyWave = false;
+    emit myWaveSessionChanged();
     return;
   }
 
@@ -142,6 +296,7 @@ void PersonalController::handleMyWaveReceived(const QList<Track> &tracks, const 
     queue->clear();
     queue->addTracks(tracks);
     queue->setSource("Моя волна", "myWave");
+    emit myWaveSessionChanged();
 
     if (!queue->setCurrentIndex(0)) {
       emit statusChanged("Не удалось заменить очередь моей волны");
@@ -170,6 +325,7 @@ void PersonalController::handleMyWaveReceived(const QList<Track> &tracks, const 
 
     m_myWaveQueueActive = true;
     m_waitingForMoreMyWave = false;
+    emit myWaveSessionChanged();
     return;
   }
 
@@ -190,6 +346,7 @@ void PersonalController::handleMyWaveReceived(const QList<Track> &tracks, const 
   const int oldCount = m_myWaveModel->count();
   m_myWaveModel->appendTracks(batch);
   appendMyWaveTracksToQueue(batch);
+  emit myWaveSessionChanged();
 
   if (!m_waitingForMoreMyWave) {
     return;
@@ -268,6 +425,7 @@ void PersonalController::startMyWaveQueue(int index) {
   m_waitingForMoreMyWave = false;
   m_currentMyWaveTrackId = queue->currentTrack().id;
   m_myWaveTrackStarted = false;
+  emit myWaveSessionChanged();
 }
 
 void PersonalController::appendMyWaveTracksToQueue(const QList<Track> &tracks) {
@@ -325,6 +483,7 @@ void PersonalController::handleMyWavePlaybackFinished() {
 
   if (lastTrack.id.isEmpty()) {
     m_myWaveQueueActive = false;
+    emit myWaveSessionChanged();
     return;
   }
 
@@ -358,11 +517,16 @@ void PersonalController::reportMyWaveDislike(const QString &trackId, bool dislik
 }
 
 void PersonalController::deactivateMyWave() {
+  const bool wasActive = m_myWaveQueueActive;
   m_myWaveQueueActive = false;
   m_waitingForMoreMyWave = false;
   m_replaceMyWaveQueue = false;
   m_currentMyWaveTrackId.clear();
   m_myWaveTrackStarted = false;
+
+  if (wasActive) {
+    emit myWaveSessionChanged();
+  }
 }
 
 bool PersonalController::skipMyWaveTrack() {
@@ -419,6 +583,8 @@ void PersonalController::markMyWaveTrackPlayed(const QString &trackId) {
   while (m_recentMyWaveOrder.size() > kRecentTrackLimit) {
     m_recentMyWaveTrackIds.remove(m_recentMyWaveOrder.takeFirst());
   }
+
+  emit myWaveSessionChanged();
 }
 
 void PersonalController::stopCurrentMyWaveTrack(const QString &event) {
