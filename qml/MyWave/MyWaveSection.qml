@@ -102,36 +102,6 @@ Item {
         spacing: 6
         cacheBuffer: 600
 
-        // Догрузку запускаем только по достижении самого низа списка и
-        // только из одного места, чтобы один жест не запрашивал партию
-        // несколько раз. Короткий список, который целиком помещается в
-        // окно, тоже находится «в конце», поэтому для него срабатывает
-        // колесо вниз.
-        function maybeLoadMore() {
-            if (!root.controller) return
-            if (!trackList.atYEnd) return
-            if (root.controller.loadingMyWave || root.controller.loadingMoreMyWave) return
-            root.controller.loadMoreMyWave()
-        }
-
-        onMovementEnded: maybeLoadMore()
-
-        onContentYChanged: {
-            if (trackList.atYEnd) {
-                maybeLoadMore()
-            }
-        }
-
-        WheelHandler {
-            enabled: root.hasTracks && trackList.atYEnd
-            blocking: false
-
-            onWheel: function(event) {
-                if (event.angleDelta.y >= 0) return
-                maybeLoadMore()
-            }
-        }
-
         QQC2.ScrollBar.vertical: QQC2.ScrollBar {
             id: waveScrollBar
             policy: QQC2.ScrollBar.AsNeeded
