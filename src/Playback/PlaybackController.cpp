@@ -116,6 +116,15 @@ PlaybackController::PlaybackController(
       &PlayerService::playbackStarted,
       this,
       [this]() {
+        if (m_startSeekPositionMs > 0 &&
+            m_currentTrack.id == m_startSeekTrackId) {
+          const qint64 position = m_startSeekPositionMs;
+          m_startSeekPositionMs = -1;
+          m_startSeekTrackId.clear();
+          if (m_playerService->position() < position) {
+            m_playerService->seek(position);
+          }
+        }
         setState(Playing);
         releaseStaleProxies();
       });
@@ -266,12 +275,22 @@ int PlaybackController::currentBitrate() const {
 }
 
 void PlaybackController::playTrack(const Track &track) {
+  emit playbackRequested();
+
+  m_pendingRestoreTrackId.clear();
+  m_pendingRestorePositionMs = -1;
+
+  playTrackInternal(track, 0);
+}
+
+void PlaybackController::playTrackInternal(const Track &track, qint64 startPositionMs) {
   if (track.id.isEmpty()) {
     setState(Error);
     emit playbackError("Некорректный трек");
     return;
   }
 
+  const qint64 startPosition = qMax<qint64>(0, startPositionMs);
   const bool changingTrack =
       !m_currentTrack.id.isEmpty() &&
       m_currentTrack.id != track.id;
@@ -298,6 +317,10 @@ void PlaybackController::playTrack(const Track &track) {
   m_currentTrack = track;
   m_currentCodec.clear();
   m_currentBitrate = 0;
+  m_pendingStartTrackId = track.id;
+  m_pendingStartPositionMs = startPosition;
+  m_startSeekTrackId.clear();
+  m_startSeekPositionMs = -1;
   emit streamQualityInfoChanged();
   m_playerService->setTrackDuration(track.durationMs);
 
@@ -318,7 +341,7 @@ void PlaybackController::playTrack(const Track &track) {
       localPath = QUrl(localPath).toLocalFile();
     }
     if (!localPath.isEmpty() && QFile::exists(localPath)) {
-      playCachedFile(track, localPath);
+      playCachedFile(track, localPath, startPosition);
       updatePreloadWindow();
       return;
     }
@@ -337,7 +360,7 @@ void PlaybackController::playTrack(const Track &track) {
       m_currentCodec.clear();
       m_currentBitrate = 0;
       emit streamQualityInfoChanged();
-      playStream(track.id, replacementUrl);
+      playStream(track.id, replacementUrl, startPosition);
       updatePreloadWindow();
       return;
     }
@@ -347,7 +370,7 @@ void PlaybackController::playTrack(const Track &track) {
   if (m_offlineCacheService != nullptr && m_offlineCacheService->isTrackCached(track.id)) {
     const QString offlinePath = m_offlineCacheService->cachedTrackPath(track.id);
     if (!offlinePath.isEmpty() && QFile::exists(offlinePath)) {
-      playCachedFile(track, offlinePath);
+      playCachedFile(track, offlinePath, startPosition);
       updatePreloadWindow();
       return;
     }
@@ -364,7 +387,7 @@ void PlaybackController::playTrack(const Track &track) {
   const QString cachedPath = m_preloader != nullptr ? m_preloader->cachedPath(track) : QString();
 
   if (!cachedPath.isEmpty() && QFile::exists(cachedPath)) {
-    playCachedFile(track, cachedPath);
+    playCachedFile(track, cachedPath, startPosition);
     updatePreloadWindow();
     return;
   }
@@ -378,6 +401,8 @@ void PlaybackController::playFromSource(
     int index,
     const QString &sourceTitle,
     const QString &sourceType) {
+  emit playbackRequested();
+
   if (index < 0 || index >= tracks.size()) {
     setState(Error);
     emit playbackError("Некорректный индекс трека");
@@ -406,6 +431,8 @@ void PlaybackController::playFromSource(
 }
 
 void PlaybackController::playQueue() {
+  emit playbackRequested();
+
   const Track track =
       m_queueService->currentTrack();
 
@@ -419,6 +446,8 @@ void PlaybackController::playQueue() {
 }
 
 bool PlaybackController::playQueueTrack(int index) {
+  emit playbackRequested();
+
   if (m_queueService == nullptr) {
     return false;
   }
@@ -426,6 +455,62 @@ bool PlaybackController::playQueueTrack(int index) {
     return false;
   }
   return playQueueCurrentTrack();
+}
+
+void PlaybackController::restoreQueuePaused(const QueueService::State &queueState,
+                                            qint64 positionMs) {
+  abortStreamProxy();
+  m_crossfading = false;
+
+  m_queueService->restoreState(queueState);
+
+  const Track track = m_queueService->currentTrack();
+  if (track.id.isEmpty()) {
+    m_currentTrack = {};
+    m_pendingRestoreTrackId.clear();
+    m_pendingRestorePositionMs = -1;
+    setState(Stopped);
+    return;
+  }
+
+  qint64 position = qMax<qint64>(0, positionMs);
+  if (track.durationMs > 0 &&
+      (position >= track.durationMs ||
+       (track.durationMs > 1000 && position >= track.durationMs - 1000))) {
+    position = 0;
+  }
+
+  m_currentTrack = track;
+  m_currentCodec.clear();
+  m_currentBitrate = 0;
+  m_pendingRestoreTrackId = track.id;
+  m_pendingRestorePositionMs = position;
+  m_pendingStartTrackId.clear();
+  m_pendingStartPositionMs = 0;
+  m_startSeekTrackId.clear();
+  m_startSeekPositionMs = -1;
+  resetReportState();
+  m_playerService->setTrackDuration(track.durationMs);
+
+  emit currentTrackChanged();
+  emit streamQualityInfoChanged();
+  setState(Paused);
+  emit positionChanged();
+  updatePreloadWindow();
+}
+
+bool PlaybackController::hasPendingRestore() const {
+  return !m_pendingRestoreTrackId.isEmpty();
+}
+
+qint64 PlaybackController::pendingRestorePositionMs() const {
+  return qMax<qint64>(0, m_pendingRestorePositionMs);
+}
+
+qint64 PlaybackController::playbackPositionMs() const {
+  if (hasPendingRestore()) return pendingRestorePositionMs();
+
+  return qMax<qint64>(0, m_playerService->position());
 }
 
 void PlaybackController::playCurrent() {
@@ -443,16 +528,76 @@ void PlaybackController::pause() {
 }
 
 void PlaybackController::resume() {
+  emit playbackRequested();
+
+  if (hasPendingRestore()) {
+    const QString trackId = m_pendingRestoreTrackId;
+    const qint64 position = m_pendingRestorePositionMs;
+    m_pendingRestoreTrackId.clear();
+    m_pendingRestorePositionMs = -1;
+
+    Track track = m_queueService->currentTrack();
+    if (track.id != trackId) {
+      const QList<Track> tracks = m_queueService->tracks();
+      for (int i = 0; i < tracks.size(); ++i) {
+        if (tracks.at(i).id == trackId) {
+          m_queueService->setCurrentIndex(i);
+          track = tracks.at(i);
+          break;
+        }
+      }
+    }
+    if (!track.id.isEmpty() && track.id == trackId) {
+      playTrackInternal(track, position);
+      return;
+    }
+  }
+
   m_playerService->play();
 }
 
 void PlaybackController::stop() {
   maybeReportPlayback();
   abortStreamProxy();
-  m_playerService->stop();
+  m_pendingRestoreTrackId.clear();
+  m_pendingRestorePositionMs = -1;
+  m_pendingStartTrackId.clear();
+  m_pendingStartPositionMs = 0;
+  m_startSeekTrackId.clear();
+  m_startSeekPositionMs = -1;
+  m_crossfading = false;
+  m_playerService->clearSources();
+
+  setState(Stopped);
+
+  if (!m_currentTrack.id.isEmpty()) {
+    m_currentTrack = {};
+    m_currentCodec.clear();
+    m_currentBitrate = 0;
+    emit currentTrackChanged();
+    emit streamQualityInfoChanged();
+    emit positionChanged();
+  }
+}
+
+void PlaybackController::seek(qint64 positionMs) {
+  const qint64 position = qMax<qint64>(0, positionMs);
+
+  if (hasPendingRestore()) {
+    const Track track = m_queueService->currentTrack();
+    const qint64 durationMs = static_cast<qint64>(track.durationMs);
+    m_pendingRestorePositionMs =
+        durationMs > 0 ? qBound(qint64(0), position, durationMs) : position;
+    emit positionChanged();
+    return;
+  }
+
+  m_playerService->seek(position);
 }
 
 bool PlaybackController::next() {
+  emit playbackRequested();
+
   if (m_queueService->hasNext()) {
     m_queueService->next();
     return playQueueCurrentTrack();
@@ -469,6 +614,8 @@ bool PlaybackController::next() {
 }
 
 bool PlaybackController::previous() {
+  emit playbackRequested();
+
   if (m_queueService->hasPrevious()) {
     m_queueService->previous();
     return playQueueCurrentTrack();
@@ -553,18 +700,40 @@ void PlaybackController::handleStreamUrl(
     return;
   }
 
-  playStream(trackId, url);
+  qint64 startPositionMs = 0;
+  if (m_pendingStartTrackId == trackId) {
+    startPositionMs = m_pendingStartPositionMs;
+    m_pendingStartTrackId.clear();
+    m_pendingStartPositionMs = 0;
+  }
+
+  playStream(trackId, url, startPositionMs);
 }
 
 void PlaybackController::playStream(
     const QString &trackId,
-    const QString &streamUrl) {
+    const QString &streamUrl,
+    qint64 startPositionMs) {
   if (trackId.isEmpty() ||
       streamUrl.trimmed().isEmpty()) {
     setState(Error);
     emit playbackError(
         "Stream play: empty args");
     return;
+  }
+
+  if (m_pendingStartTrackId == trackId) {
+    m_pendingStartTrackId.clear();
+    m_pendingStartPositionMs = 0;
+  }
+
+  const qint64 startPosition = qMax<qint64>(0, startPositionMs);
+  if (startPosition > 0) {
+    m_startSeekTrackId = trackId;
+    m_startSeekPositionMs = startPosition;
+  } else {
+    m_startSeekTrackId.clear();
+    m_startSeekPositionMs = -1;
   }
 
   abortStreamProxy();
@@ -595,7 +764,7 @@ void PlaybackController::playStream(
             "Stream download failed: " + message);
       });
 
-  m_playerService->playDevice(proxy);
+  m_playerService->playDeviceFrom(proxy, startPosition);
 }
 
 StreamProxy *PlaybackController::openStreamProxy(
@@ -640,7 +809,8 @@ void PlaybackController::releaseStaleProxies() {
   m_staleProxies.clear();
 }
 
-void PlaybackController::playCachedFile(const Track &track, const QString &path) {
+void PlaybackController::playCachedFile(const Track &track, const QString &path,
+                                        qint64 startPositionMs) {
   if (!QFile::exists(path)) {
     const QString quality = m_qualityController != nullptr
         ? m_qualityController->quality()
@@ -649,7 +819,20 @@ void PlaybackController::playCachedFile(const Track &track, const QString &path)
     return;
   }
 
+  if (m_pendingStartTrackId == track.id) {
+    m_pendingStartTrackId.clear();
+    m_pendingStartPositionMs = 0;
+  }
+
   const QString identity = TrackCache::identityFor(track.id);
+  const qint64 startPosition = qMax<qint64>(0, startPositionMs);
+  if (startPosition > 0) {
+    m_startSeekTrackId = identity;
+    m_startSeekPositionMs = startPosition;
+  } else {
+    m_startSeekTrackId.clear();
+    m_startSeekPositionMs = -1;
+  }
 
   // Отметка «играли»: по времени файла кэш решает, что вытеснять.
   m_trackCache->touch(identity);
@@ -664,7 +847,7 @@ void PlaybackController::playCachedFile(const Track &track, const QString &path)
   emit currentTrackChanged();
 
   m_playerService->setTrackDuration(track.durationMs);
-  m_playerService->playUrl(QUrl::fromLocalFile(path).toString());
+  m_playerService->playUrlFrom(QUrl::fromLocalFile(path).toString(), startPosition);
 }
 
 void PlaybackController::updatePreloadWindow() {
@@ -1069,9 +1252,7 @@ void PlaybackController::setupSystemMediaControls() {
       m_systemMediaControls.get(),
       &SystemMediaControls::seekRequested,
       this,
-      [this](qint64 positionMs) {
-        m_playerService->seek(positionMs);
-      });
+      &PlaybackController::seek);
 
   connect(
       m_playerService,
@@ -1080,6 +1261,16 @@ void PlaybackController::setupSystemMediaControls() {
       [this](qint64 position) {
         if (m_systemMediaControls) {
           m_systemMediaControls->setPosition(position);
+        }
+      });
+
+  connect(
+      this,
+      &PlaybackController::positionChanged,
+      this,
+      [this]() {
+        if (m_systemMediaControls) {
+          m_systemMediaControls->setPosition(playbackPositionMs());
         }
       });
 

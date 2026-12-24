@@ -348,6 +348,12 @@ void StationService::startSession(const QString &seed, bool withSettings) {
   });
 }
 
+void StationService::cancelSession() {
+  ++m_sessionGeneration;
+  m_sessionId.clear();
+  m_batchId.clear();
+}
+
 void StationService::sendStationFeedback(const QString &type, const QString &trackId,
                                          qint64 totalPlayedSeconds) {
   const QString eventType = type.trimmed();

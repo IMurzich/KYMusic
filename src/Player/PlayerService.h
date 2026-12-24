@@ -42,7 +42,9 @@ public:
 public slots:
   void play();
   void playUrl(const QString &url);
+  void playUrlFrom(const QString &url, qint64 positionMs);
   void playDevice(QIODevice *device);
+  void playDeviceFrom(QIODevice *device, qint64 positionMs);
 
   // Плавный переход в другой источник: уходящий голос гаснет, приходящий
   // набирает громкость за crossfadeMs. Активным приходящий становится
@@ -54,6 +56,9 @@ public slots:
   void pause();
   void resume();
   void stop();
+  // Останавливает оба голоса и отпускает источники: после закрытия станции
+  // или смены аккаунта нажатие Play не должно запускать старый трек.
+  void clearSources();
   void repeatCurrentTrack();
   void togglePlayback();
   void seek(qint64 position);
@@ -99,7 +104,7 @@ private:
   void finishFade();
   void cancelFade();
   void stopVoice(bool second, bool clearSource);
-  void playOnActiveVoice(const QString &url, QIODevice *device);
+  void playOnActiveVoice(const QString &url, QIODevice *device, qint64 startPositionMs);
 
   // Голос, который сейчас играет, и голос, который молчит и ждёт перехода.
   QMediaPlayer &activePlayer();

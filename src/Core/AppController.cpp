@@ -32,6 +32,7 @@
 #include "SleepTimerService.h"
 
 #include <QClipboard>
+#include <QCoreApplication>
 #include <QFile>
 #include <QGuiApplication>
 #include <QSettings>
@@ -108,6 +109,16 @@ AppController::AppController(YandexAuth *auth, AccountService *accountService, Q
   m_userVolume = qBound(0.0f, savedVolume, 1.0f);
   m_playerService->setVolume(m_userVolume);
 
+  // Последнюю станцию/волну восстановим после получения accountUid:
+  // состояние привязано к аккаунту и до авторизации не применяется.
+  m_saveStationEnabled = StationStateStore::isSaveEnabled(settings);
+  if (m_saveStationEnabled) {
+    m_pendingStationState = StationStateStore::load(settings);
+  } else {
+    StationStateStore::clear(settings);
+    m_pendingStationState = SavedStationState{};
+  }
+
   TrackListModelBase::setTrackFilter([this](const Track &track) {
     if (!m_hideAiTracks) {
       return true;
@@ -138,6 +149,7 @@ AppController::AppController(YandexAuth *auth, AccountService *accountService, Q
   connectStations();
   connectPlayback();
   connectPlayer();
+  connectStationState();
 
   // Тихая проверка обновлений: результат только подсвечивается в окне,
   // ничего не открывая само.
@@ -204,6 +216,8 @@ AppController::AppController(YandexAuth *auth, AccountService *accountService, Q
 }
 
 AppController::~AppController() {
+  saveStationStateNow();
+
   // Уровень громкости сохраняется только при штатном закрытии
   // приложения и только пользовательский, без затухания таймера сна.
   QSettings settings;
@@ -214,7 +228,18 @@ AppController::~AppController() {
 void AppController::connectAccount() {
   connect(m_accountService, &AccountService::accountReceived, this,
           [this](const Account &account) {
-            m_accountUid = QString::number(account.uid);
+            const QString newAccountUid = QString::number(account.uid);
+            if (!m_accountUid.isEmpty() && m_accountUid != newAccountUid) {
+              clearStationState();
+              m_stationSavingBlocked = true;
+              if (m_stationsController) m_stationsController->resetActiveStation();
+              if (m_playbackController) m_playbackController->stop();
+              if (m_queueService) {
+                m_queueService->clear();
+                m_queueService->clearSource();
+              }
+            }
+            m_accountUid = newAccountUid;
 
             const QString displayName = account.displayName.trimmed();
             const QString firstName = account.firstName.trimmed();
@@ -264,6 +289,8 @@ void AppController::connectAccount() {
                 QStringLiteral("Выполнен вход: %1 (uid: %2)")
                     .arg(account.displayName)
                     .arg(account.uid));
+
+            tryRestoreStationState();
           });
 
   connect(m_accountService, &AccountService::errorOccurred, this,
@@ -271,8 +298,17 @@ void AppController::connectAccount() {
 
   connect(m_auth, &YandexAuth::authenticationChanged, this, [this]() {
     if (!m_auth->isAuthenticated()) {
+      clearStationState();
+      m_stationSavingBlocked = true;
+      if (m_stationsController) {
+        m_stationsController->resetActiveStation();
+      }
       if (m_playbackController) {
         m_playbackController->stop();
+      }
+      if (m_queueService) {
+        m_queueService->clear();
+        m_queueService->clearSource();
       }
       if (m_ynisonReporter) {
         m_ynisonReporter->stop();
@@ -471,6 +507,12 @@ void AppController::connectPlayback() {
           [this]() {
             emit currentTrackChanged();
 
+            // Восстановленная на паузе станция ещё не играет: не пишем
+            // статистику, не запускаем автопропуск и не грузим похожие.
+            if (m_stationRestoreInProgress || m_playbackController->hasPendingRestore()) {
+              return;
+            }
+
             // Автодизлайк/пропуск ИИ-треков (если включены в настройках).
             handleAiTrackPolicy();
 
@@ -657,6 +699,233 @@ void AppController::connectPlayer() {
                 QStringLiteral("Ошибка воспроизведения: %1")
                     .arg(message));
           });
+}
+
+void AppController::connectStationState() {
+  m_stationSaveTimer.setSingleShot(true);
+  m_stationSaveTimer.setInterval(300);
+  connect(&m_stationSaveTimer, &QTimer::timeout, this, &AppController::saveStationStateNow);
+
+  m_stationPositionTimer.setInterval(5000);
+  connect(&m_stationPositionTimer, &QTimer::timeout, this, [this]() {
+    if (hasActiveStationForSave() &&
+        m_playbackController->state() == PlaybackController::Playing) {
+      saveStationPlaybackNow();
+    }
+  });
+  m_stationPositionTimer.start();
+
+  connect(m_queueService, &QueueService::queueChanged, this, [this]() {
+    if (!m_stationRestoreInProgress) scheduleStationStateSave();
+  });
+
+  // Открытие вкладки «Моя волна» или другой страницы не должно стирать
+  // сохранённую станцию: очищаем её только когда реально зазвучал
+  // не-станционный источник. Другая станция просто перезапишет состояние.
+  connect(m_playerService, &PlayerService::playbackStarted, this, [this]() {
+    if (m_stationRestoreInProgress) return;
+    const bool stationLoading =
+        m_stationsController != nullptr && m_stationsController->stationLoading();
+    const bool managedStationPlaying =
+        m_stationsController != nullptr && m_stationsController->isStationActive();
+    if (!managedStationPlaying && !stationLoading) {
+      clearStationState();
+      if (m_stationsController) {
+        m_stationsController->resetActiveStation();
+      }
+    }
+  });
+
+  connect(m_queueService, &QueueService::currentChanged, this, [this]() {
+    if (!m_stationRestoreInProgress) scheduleStationStateSave();
+  });
+
+  connect(m_queueService, &QueueService::repeatModeChanged, this, [this]() {
+    if (!m_stationRestoreInProgress) scheduleStationStateSave();
+  });
+
+  connect(m_queueService, &QueueService::shuffleChanged, this, [this]() {
+    if (!m_stationRestoreInProgress) scheduleStationStateSave();
+  });
+
+  connect(m_playbackController, &PlaybackController::currentTrackChanged, this, [this]() {
+    if (!m_stationRestoreInProgress) scheduleStationStateSave();
+  });
+
+  connect(m_playbackController, &PlaybackController::stateChanged, this, [this]() {
+    if (m_stationRestoreInProgress) return;
+
+    scheduleStationStateSave();
+    if (m_playbackController->state() == PlaybackController::Paused) {
+      saveStationPlaybackNow();
+    }
+  });
+
+  connect(m_playerService, &PlayerService::playbackPaused, this, [this]() {
+    if (!m_stationRestoreInProgress) saveStationPlaybackNow();
+  });
+
+  connect(m_stationsController, &StationsController::activeStationChanged, this, [this]() {
+    if (!m_stationRestoreInProgress) scheduleStationStateSave();
+  });
+
+  connect(m_playbackController, &PlaybackController::positionChanged, this,
+          &AppController::positionChanged);
+
+  connect(m_playbackController, &PlaybackController::playbackRequested, this, [this]() {
+    if (m_auth == nullptr || !m_auth->isAuthenticated()) return;
+    if (m_stationSavingBlocked &&
+        m_stationsController != nullptr && m_stationsController->isStationActive()) {
+      m_stationSavingBlocked = false;
+    }
+    cancelPendingStationRestore();
+  });
+
+  connect(m_stationsController, &StationsController::explicitStationRequested, this, [this]() {
+    m_stationSavingBlocked = false;
+    cancelPendingStationRestore();
+  });
+
+  connect(m_stationsController, &StationsController::stationClosing, this, [this]() {
+    m_stationSavingBlocked = true;
+    clearStationState();
+  });
+
+  connect(m_playbackSettingsController, &PlaybackSettingsController::saveStationEnabledChanged,
+          this, [this](bool enabled) {
+            m_saveStationEnabled = enabled;
+            if (!enabled) {
+              clearStationState();
+            } else {
+              scheduleStationStateSave();
+            }
+          });
+
+  connect(QCoreApplication::instance(), &QCoreApplication::aboutToQuit, this,
+          [this]() { saveStationStateNow(); });
+}
+
+bool AppController::hasActiveStationForSave() const {
+  if (!m_saveStationEnabled) return false;
+  if (m_stationSavingBlocked) return false;
+  if (m_accountUid.isEmpty()) return false;
+  if (m_auth == nullptr || !m_auth->isAuthenticated()) return false;
+  if (m_stationsController == nullptr || !m_stationsController->isStationActive()) return false;
+  if (m_queueService == nullptr || m_queueService->count() <= 0) return false;
+  if (m_queueService->sourceType() != QLatin1String("station")) return false;
+  if (m_queueService->currentIndex() < 0 ||
+      m_queueService->currentIndex() >= m_queueService->count()) {
+    return false;
+  }
+
+  return !m_queueService->currentTrack().id.isEmpty();
+}
+
+void AppController::scheduleStationStateSave() {
+  if (m_stationRestoreInProgress) return;
+  m_stationSaveTimer.start();
+}
+
+void AppController::saveStationStateNow() {
+  if (m_stationRestoreInProgress || !hasActiveStationForSave()) return;
+
+  const QueueService::State queueState = m_queueService->state();
+
+  SavedStationState state;
+  state.valid = true;
+  state.accountUid = m_accountUid;
+  state.trackWave = m_stationsController->isTrackWave();
+  state.type = m_stationsController->activeStationType();
+  state.tag = m_stationsController->activeStationTag();
+  state.title = m_stationsController->activeStationTitle();
+  state.seedTrackId = state.trackWave ? m_stationsController->trackWaveSeedId() : QString();
+  state.queue = queueState.tracks;
+  state.originalQueue = queueState.originalTracks;
+  state.currentIndex = queueState.currentIndex;
+  state.repeatMode = static_cast<int>(queueState.repeatMode);
+  state.shuffleEnabled = queueState.shuffleEnabled;
+  state.currentTrackId = queueState.tracks.value(queueState.currentIndex).id;
+  state.positionMs = m_playbackController->playbackPositionMs();
+
+  if (state.currentTrackId.isEmpty()) return;
+
+  QSettings settings;
+  StationStateStore::save(settings, state);
+  StationStateStore::savePlayback(settings, state.currentTrackId, state.positionMs);
+}
+
+void AppController::saveStationPlaybackNow() {
+  if (m_stationRestoreInProgress || !hasActiveStationForSave()) return;
+
+  const Track track = m_queueService->currentTrack();
+  if (track.id.isEmpty()) return;
+
+  QSettings settings;
+  StationStateStore::savePlayback(settings, track.id, m_playbackController->playbackPositionMs());
+}
+
+void AppController::clearStationState() {
+  m_stationSaveTimer.stop();
+  m_pendingStationState = SavedStationState{};
+
+  QSettings settings;
+  StationStateStore::clear(settings);
+}
+
+void AppController::cancelPendingStationRestore() {
+  if (m_stationRestoreAttempted) return;
+
+  m_stationRestoreAttempted = true;
+  clearStationState();
+}
+
+void AppController::tryRestoreStationState() {
+  if (m_stationRestoreAttempted) return;
+  if (m_accountUid.isEmpty() || m_auth == nullptr || !m_auth->isAuthenticated()) return;
+
+  m_stationRestoreAttempted = true;
+
+  if (!m_saveStationEnabled) {
+    clearStationState();
+    return;
+  }
+
+  if (!m_pendingStationState.valid) return;
+
+  const SavedStationState state = m_pendingStationState;
+  if (state.accountUid != m_accountUid) {
+    clearStationState();
+    return;
+  }
+
+  if (m_queueService->count() > 0 || !m_playbackController->currentTrack().id.isEmpty()) {
+    m_pendingStationState = SavedStationState{};
+    return;
+  }
+
+  m_pendingStationState = SavedStationState{};
+
+  QueueService::State queueState;
+  queueState.tracks = state.queue;
+  queueState.originalTracks = state.originalQueue;
+  queueState.currentIndex = state.currentIndex;
+  queueState.repeatMode = static_cast<QueueService::RepeatMode>(state.repeatMode);
+  queueState.shuffleEnabled = state.shuffleEnabled;
+
+  m_stationRestoreInProgress = true;
+  const bool restored =
+      m_stationsController != nullptr &&
+      m_stationsController->restoreStation(state.type, state.tag, state.title,
+                                           state.trackWave, state.seedTrackId,
+                                           queueState, state.positionMs);
+  m_stationRestoreInProgress = false;
+
+  if (!restored) {
+    clearStationState();
+    return;
+  }
+
+  scheduleStationStateSave();
 }
 
 void AppController::toggleLike(const QString &trackId, bool liked) {
@@ -1417,7 +1686,7 @@ DownloadService *AppController::downloadService() const {
 }
 
 qint64 AppController::position() const {
-  return m_playerService->position();
+  return m_playbackController->playbackPositionMs();
 }
 
 qint64 AppController::duration() const {
@@ -1480,8 +1749,17 @@ void AppController::copyCurrentTrackTitle() {
 }
 
 void AppController::logout() {
+  clearStationState();
+  m_stationSavingBlocked = true;
+  if (m_stationsController) {
+    m_stationsController->resetActiveStation();
+  }
   if (m_playbackController) {
     m_playbackController->stop();
+  }
+  if (m_queueService) {
+    m_queueService->clear();
+    m_queueService->clearSource();
   }
   if (m_ynisonReporter) {
     m_ynisonReporter->stop();

@@ -232,6 +232,7 @@ set(
         src/Core/AccentController.cpp
         src/Core/CrashReporter.cpp
         src/Core/GenreController.cpp
+        src/Core/StationStateStore.cpp
         src/Core/StationsController.cpp
         src/Core/LibraryController.cpp
         src/Core/LyricsController.cpp
@@ -1102,6 +1103,38 @@ target_link_libraries(
 add_test(
         NAME audio_output_policy
         COMMAND tst_audio_output_policy
+)
+
+qt_add_executable(
+        tst_station_state
+        tests/tst_station_state.cpp
+        src/Core/StationStateStore.cpp
+        src/Queue/QueueService.cpp
+)
+
+set_target_properties(
+        tst_station_state
+        PROPERTIES
+        MACOSX_BUNDLE FALSE
+        WIN32_EXECUTABLE FALSE
+)
+
+target_include_directories(
+        tst_station_state
+        PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}
+)
+
+target_link_libraries(
+        tst_station_state
+        PRIVATE
+        Qt6::Core
+        Qt6::Test
+)
+
+add_test(
+        NAME station_state
+        COMMAND tst_station_state
 )
 
 qt_add_executable(

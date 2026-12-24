@@ -54,40 +54,73 @@ Item {
             border.width: 1
             border.color: AppTheme.borderSubtle
 
-            Column {
+            RowLayout {
                 anchors.fill: parent
                 anchors.leftMargin: 20
                 anchors.rightMargin: 20
                 anchors.topMargin: 16
                 anchors.bottomMargin: 16
+                spacing: 12
 
-                spacing: 8
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
 
-                Label {
-                    width: parent.width
-                    height: 28
+                    Label {
+                        Layout.fillWidth: true
+                        height: 28
 
-                    text: root.stationTitle.length > 0
-                        ? root.stationTitle
-                        : "Станция"
-                    color: AppTheme.textPrimary
-                    font.pixelSize: 24
-                    font.bold: true
+                        text: root.stationTitle.length > 0
+                            ? root.stationTitle
+                            : "Станция"
+                        color: AppTheme.textPrimary
+                        font.pixelSize: 24
+                        font.bold: true
 
-                    elide: Text.ElideRight
-                    verticalAlignment: Text.AlignVCenter
+                        elide: Text.ElideRight
+                        verticalAlignment: Text.AlignVCenter
+                    }
+
+                    Label {
+                        Layout.fillWidth: true
+                        height: 20
+
+                        text: qsTr("Радиостанция · умный поток по вашим предпочтениям")
+                        color: AppTheme.textMuted
+                        font.pixelSize: 12
+
+                        elide: Text.ElideRight
+                        verticalAlignment: Text.AlignVCenter
+                    }
                 }
 
-                Label {
-                    width: parent.width
-                    height: 20
+                Button {
+                    text: qsTr("Обновить")
+                    icon.name: "view-refresh"
+                    enabled: root.stationsController !== null
+                    onClicked: {
+                        if (root.stationsController) {
+                            root.stationsController.recreateStation()
+                        }
+                    }
+                }
 
-                    text: qsTr("Радиостанция · умный поток по вашим предпочтениям")
-                    color: AppTheme.textMuted
-                    font.pixelSize: 12
-
-                    elide: Text.ElideRight
-                    verticalAlignment: Text.AlignVCenter
+                Button {
+                    text: qsTr("Закрыть")
+                    icon.name: "window-close"
+                    enabled: root.stationsController !== null
+                    onClicked: {
+                        if (root.stationsController) {
+                            root.stationsController.closeStation()
+                        }
+                        if (typeof mainLayout !== "undefined" && mainLayout.navigationController) {
+                            if (mainLayout.navigationController.navigationStack.length > 0) {
+                                mainLayout.navigationController.goBack()
+                            } else {
+                                mainLayout.navigationController.selectSection("stations")
+                            }
+                        }
+                    }
                 }
             }
         }

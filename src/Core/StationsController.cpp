@@ -28,6 +28,18 @@ StationsController::StationsController(StationService *stationService,
 
   connect(m_stationService, &StationService::sessionStarted, this,
           [this](const QString &, const QString &, const QList<Track> &tracks) {
+            if (m_restoreAwaitingSession) {
+              // Восстановленная очередь уже на паузе; новую партию ротора
+              // только дописываем в конец, не перезапуская воспроизведение.
+              m_restoreAwaitingSession = false;
+              m_stationLoading = false;
+              m_stationActive = true;
+              emit stationLoadingChanged();
+              emit activeStationChanged();
+              appendTrackBatch(tracks);
+              return;
+            }
+
             m_stationLoading = false;
             m_stationActive = true;
             emit stationLoadingChanged();
@@ -57,6 +69,7 @@ StationsController::StationsController(StationService *stationService,
           [this](const QString &message) {
             m_loading = false;
             m_stationLoading = false;
+            m_restoreAwaitingSession = false;
             emit loadingChanged();
             emit stationLoadingChanged();
             emit activeStationChanged();
@@ -204,6 +217,8 @@ void StationsController::loadStations() {
 
 void StationsController::selectStation(const QString &type, const QString &tag,
                                        const QString &title) {
+  emit explicitStationRequested();
+
   const QString stationType = type.trimmed();
   const QString stationTag = tag.trimmed();
 
@@ -212,13 +227,16 @@ void StationsController::selectStation(const QString &type, const QString &tag,
   }
 
   // Повторное открытие той же станции не создаёт новую сессию ротора:
-  // очередь, позиция и уже полученные треки сохраняются.
+  // очередь, позиция и уже полученные треки сохраняются. Не сбрасываем
+  // ожидание ответа сессии восстановления, иначе страница станции,
+  // открытая до ответа, перезапишет восстановленную очередь.
   if (!m_trackWave && m_stationType == stationType && m_stationTag == stationTag) {
     if (m_stationLoading || isStationActive()) {
       return;
     }
   }
 
+  m_restoreAwaitingSession = false;
   m_stationActive = false;
   m_stationLoading = true;
   m_stationType = stationType;
@@ -235,6 +253,8 @@ void StationsController::selectStation(const QString &type, const QString &tag,
 
 void StationsController::playStation(const QString &type, const QString &tag,
                                      const QString &title) {
+  emit explicitStationRequested();
+
   const QString stationType = type.trimmed();
   const QString stationTag = tag.trimmed();
 
@@ -261,13 +281,63 @@ void StationsController::resumeActiveStationPlayback() {
   }
 }
 
+void StationsController::recreateStation() {
+  emit explicitStationRequested();
+
+  m_restoreAwaitingSession = false;
+
+  // Старую станцию не сбрасываем до ответа новой сессии: если запрос
+  // завершится ошибкой, пользователь остаётся в согласованном состоянии
+  // с прежней станцией и очередью.
+  if (m_trackWave) {
+    if (m_trackWaveSeedId.isEmpty()) return;
+
+    m_stationLoading = true;
+    emit stationLoadingChanged();
+    emit statusChanged(QStringLiteral("Обновление волны по «%1»").arg(m_stationTitle));
+    m_stationService->startTrackWaveSession(m_trackWaveSeedId);
+    return;
+  }
+
+  if (m_stationType.isEmpty() || m_stationTag.isEmpty()) return;
+
+  m_stationLoading = true;
+  emit stationLoadingChanged();
+  emit statusChanged(QStringLiteral("Обновление станции: %1").arg(m_stationTitle));
+  m_stationService->startStationSession(m_stationType, m_stationTag);
+}
+
+void StationsController::closeStation() {
+  const bool hadStation = m_stationActive || m_trackWave || !m_stationType.isEmpty() ||
+                          !m_stationTag.isEmpty() || !m_stationTitle.isEmpty();
+  if (!hadStation) return;
+
+  emit stationClosing();
+
+  m_stationService->cancelSession();
+
+  if (isStationSource() || m_stationLoading || m_restoreAwaitingSession) {
+    m_playbackController->stop();
+    QueueService *queue = m_playbackController->queueService();
+    queue->clear();
+    queue->clearSource();
+  }
+
+  resetActiveStation();
+  emit statusChanged("Станция закрыта");
+}
+
 void StationsController::startTrackWave(const QString &trackId, const QString &title) {
+  emit explicitStationRequested();
+
   const QString id = trackId.trimmed();
 
   if (id.isEmpty()) {
     emit statusChanged("Некорректный трек для волны");
     return;
   }
+
+  m_restoreAwaitingSession = false;
 
   // Уже играющая волна по тому же треку не пересоздаётся.
   if (m_trackWave && m_trackWaveSeedId == id) {
@@ -292,6 +362,76 @@ void StationsController::startTrackWave(const QString &trackId, const QString &t
   emit stationLoadingChanged();
   emit statusChanged(QStringLiteral("Запуск волны по треку: %1").arg(m_stationTitle));
   m_stationService->startTrackWaveSession(id);
+}
+
+bool StationsController::restoreStation(const QString &type, const QString &tag,
+                                        const QString &title, bool trackWave,
+                                        const QString &seedTrackId,
+                                        const QueueService::State &queueState,
+                                        qint64 positionMs) {
+  const QString stationType = type.trimmed();
+  const QString stationTag = tag.trimmed();
+  const QString seed = seedTrackId.trimmed();
+
+  if (trackWave) {
+    if (seed.isEmpty()) return false;
+  } else {
+    if (stationType.isEmpty() || stationTag.isEmpty()) return false;
+  }
+  if (queueState.tracks.isEmpty()) return false;
+
+  m_restoreAwaitingSession = true;
+  m_stationActive = true;
+  m_stationPlaying = true;
+  m_stationNeedsResume = false;
+  m_stationLoading = false;
+  m_stationTitle = title.trimmed();
+  m_stationType = trackWave ? QString() : stationType;
+  m_stationTag = trackWave ? QString() : stationTag;
+  m_trackWave = trackWave;
+  m_trackWaveSeedId = trackWave ? seed : QString();
+  m_tracksModel->clear();
+  m_queuedTrackIds.clear();
+  m_queueTokens.clear();
+  m_currentStationTrackId.clear();
+  m_stationTrackStarted = false;
+
+  QueueService::State restoredQueue = queueState;
+  restoredQueue.sourceType = QStringLiteral("station");
+  restoredQueue.sourceTitle = sourceLabel();
+  m_playbackController->restoreQueuePaused(restoredQueue, positionMs);
+
+  QueueService *queue = m_playbackController->queueService();
+  const QList<Track> tracks = queue->tracks();
+
+  for (const Track &track : tracks) {
+    if (track.id.isEmpty()) continue;
+    if (m_trackWave && track.id == m_trackWaveSeedId) continue;
+    if (m_queuedTrackIds.contains(track.id)) continue;
+    m_queuedTrackIds.insert(track.id);
+
+    const QString albumId = track.albums.isEmpty() ? QString() : track.albums.first().id;
+    m_queueTokens.append(albumId.isEmpty()
+                             ? track.id
+                             : QStringLiteral("%1:%2").arg(track.id, albumId));
+  }
+
+  m_tracksModel->appendTracks(tracks);
+  m_currentStationTrackId = queue->currentTrack().id;
+
+  emit activeStationChanged();
+  emit stationLoadingChanged();
+  emit statusChanged(m_trackWave
+                         ? QStringLiteral("Восстановлена волна по «%1»").arg(m_stationTitle)
+                         : QStringLiteral("Восстановлена станция: %1").arg(m_stationTitle));
+
+  if (m_trackWave) {
+    m_stationService->startTrackWaveSession(m_trackWaveSeedId);
+  } else {
+    m_stationService->startStationSession(m_stationType, m_stationTag);
+  }
+
+  return true;
 }
 
 QString StationsController::sourceLabel() const {
@@ -432,6 +572,27 @@ QString StationsController::activeStationTitle() const {
   return m_stationTitle;
 }
 
+void StationsController::resetActiveStation() {
+  m_restoreAwaitingSession = false;
+  m_stationActive = false;
+  m_stationPlaying = false;
+  m_stationNeedsResume = false;
+  m_stationLoading = false;
+  m_stationType.clear();
+  m_stationTag.clear();
+  m_stationTitle.clear();
+  m_trackWave = false;
+  m_trackWaveSeedId.clear();
+  m_currentStationTrackId.clear();
+  m_stationTrackStarted = false;
+  m_queuedTrackIds.clear();
+  m_queueTokens.clear();
+  m_tracksModel->clear();
+
+  emit activeStationChanged();
+  emit stationLoadingChanged();
+}
+
 bool StationsController::isStationActive() const {
   if (!m_stationActive) {
     return false;
@@ -443,6 +604,14 @@ bool StationsController::isStationActive() const {
   }
 
   return queue->count() > 0 && queue->sourceTitle() == sourceLabel();
+}
+
+bool StationsController::isTrackWave() const {
+  return m_trackWave;
+}
+
+QString StationsController::trackWaveSeedId() const {
+  return m_trackWaveSeedId;
 }
 
 void StationsController::reportStationSkip() {

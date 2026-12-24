@@ -170,19 +170,27 @@ void PlayerService::play() {
 }
 
 void PlayerService::playUrl(const QString &url) {
+  playUrlFrom(url, 0);
+}
+
+void PlayerService::playUrlFrom(const QString &url, qint64 positionMs) {
   if (url.isEmpty()) return;
 
   applyPendingAudioOutput();
   cancelFade();
-  playOnActiveVoice(url, nullptr);
+  playOnActiveVoice(url, nullptr, qMax<qint64>(0, positionMs));
 }
 
 void PlayerService::playDevice(QIODevice *device) {
+  playDeviceFrom(device, 0);
+}
+
+void PlayerService::playDeviceFrom(QIODevice *device, qint64 positionMs) {
   if (!device) return;
 
   applyPendingAudioOutput();
   cancelFade();
-  playOnActiveVoice({}, device);
+  playOnActiveVoice({}, device, qMax<qint64>(0, positionMs));
 }
 
 void PlayerService::playUrlFading(const QString &url) {
@@ -255,7 +263,8 @@ void PlayerService::playDeviceFading(QIODevice *device) {
   startFade();
 }
 
-void PlayerService::playOnActiveVoice(const QString &url, QIODevice *device) {
+void PlayerService::playOnActiveVoice(const QString &url, QIODevice *device,
+                                      qint64 startPositionMs) {
   QMediaPlayer &player = activePlayer();
 
   if (device != nullptr) {
@@ -267,7 +276,7 @@ void PlayerService::playOnActiveVoice(const QString &url, QIODevice *device) {
       m_sourceDevice = device;
 
     player.setSourceDevice(device);
-    player.setPosition(0);
+    player.setPosition(startPositionMs);
     player.setPlaybackRate(m_playbackRate);
     applyVolume();
     player.play();
@@ -289,7 +298,7 @@ void PlayerService::playOnActiveVoice(const QString &url, QIODevice *device) {
     emit currentUrlChanged();
   }
 
-  player.setPosition(0);
+  player.setPosition(startPositionMs);
   player.setPlaybackRate(m_playbackRate);
   applyVolume();
   player.play();
@@ -321,6 +330,18 @@ void PlayerService::stop() {
   m_sourceDevice.clear();
   m_secondSourceDevice.clear();
   applyVolume();
+}
+
+void PlayerService::clearSources() {
+  stop();
+
+  m_player.setSource(QUrl());
+  m_secondPlayer.setSource(QUrl());
+  m_currentUrl.clear();
+  m_trackDurationMs = -1;
+
+  emit currentUrlChanged();
+  emit durationChanged(duration());
 }
 
 void PlayerService::repeatCurrentTrack() {

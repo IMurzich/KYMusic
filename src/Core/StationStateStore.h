@@ -1,0 +1,51 @@
+#pragma once
+
+#include "../Models/Track.h"
+
+#include <QJsonObject>
+#include <QList>
+#include <QSettings>
+#include <QString>
+
+// Сохранённое состояние активной станции или волны по треку.
+// Позиция хранится отдельно от очереди, чтобы не перезаписывать большой
+// JSON при каждом периодическом сохранении воспроизведения.
+struct SavedStationState {
+  bool valid = false;
+  QString accountUid;
+  bool trackWave = false;
+  QString type;
+  QString tag;
+  QString title;
+  QString seedTrackId;
+
+  QList<Track> queue;
+  QList<Track> originalQueue;
+  int currentIndex = -1;
+  int repeatMode = 0;
+  bool shuffleEnabled = false;
+
+  QString currentTrackId;
+  qint64 positionMs = 0;
+};
+
+// Хранилище последней станции в QSettings. Формат версионирован, при
+// чтении проверяются обязательные поля; повреждённые данные считаются
+// отсутствующими.
+class StationStateStore {
+public:
+  static SavedStationState load(QSettings &settings);
+  static void save(QSettings &settings, const SavedStationState &state);
+  static void savePlayback(QSettings &settings, const QString &trackId, qint64 positionMs);
+  static void clear(QSettings &settings);
+
+  static QJsonObject toJson(const SavedStationState &state);
+  static SavedStationState fromJson(const QJsonObject &object);
+
+  // Флаг «Сохранять станцию»: по умолчанию включён.
+  static bool isSaveEnabled(QSettings &settings);
+  static void setSaveEnabled(QSettings &settings, bool enabled);
+
+private:
+  static constexpr int kVersion = 1;
+};

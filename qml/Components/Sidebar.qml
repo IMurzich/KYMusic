@@ -10,6 +10,7 @@ QQC2.Page {
 
     property string currentSection: "home"
     property bool stationActive: false
+    property bool trackWaveActive: false
     property bool stationPageActive: false
     property string activeStationType: ""
     property string activeStationTag: ""
@@ -49,14 +50,20 @@ QQC2.Page {
     function buildModel() {
         let items = []
         items.push({ title: qsTr("Главная"), section: "home", iconName: "go-home" })
-        if (root.stationActive && root.activeStationType.length > 0 && root.activeStationTag.length > 0) {
+        // Ссылка на станцию остаётся видимой, пока пользователь просто
+        // открыл другую вкладку: имя станции не должно пропадать до
+        // фактического запуска не-станционного воспроизведения.
+        const hasStation = root.activeStationType.length > 0 && root.activeStationTag.length > 0
+        const hasWave = root.trackWaveActive && root.activeStationTitle.length > 0
+        if (hasStation || hasWave) {
             items.push({
                 title: root.activeStationTitle.length > 0
-                    ? qsTr("Станция: %1").arg(root.activeStationTitle)
+                    ? (hasStation ? qsTr("Станция: %1").arg(root.activeStationTitle)
+                                  : qsTr("Волна по треку: %1").arg(root.activeStationTitle))
                     : qsTr("Текущая станция"),
-                section: "__active_station__",
-                iconName: "radio",
-                stationLink: true
+                section: hasStation ? "__active_station__" : "wave",
+                iconName: hasStation ? "radio" : "network-wireless",
+                stationLink: hasStation
             })
         }
         if (uiSettings.showSearch) items.push({ title: qsTr("Поиск"), section: "search", iconName: "edit-find" })
@@ -74,6 +81,7 @@ QQC2.Page {
     readonly property var sidebarItems: {
         root.compactMode
         root.stationActive
+        root.trackWaveActive
         root.stationPageActive
         root.activeStationType
         root.activeStationTag

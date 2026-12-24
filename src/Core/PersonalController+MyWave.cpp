@@ -31,7 +31,14 @@ void PersonalController::loadMyWave() {
     return;
   }
 
-  m_myWaveQueueActive = true;
+  // Загрузка списка «Моей волны» не должна забирать очередь у активной
+  // станции или другого источника: очередь переключится только при явном
+  // запуске трека волны.
+  QueueService *queue = m_playbackController->queueService();
+  const bool foreignQueue = queue != nullptr &&
+      queue->sourceType() != QStringLiteral("myWave") &&
+      (queue->count() > 0 || !queue->sourceType().isEmpty());
+  m_myWaveQueueActive = !foreignQueue;
   m_waitingForMoreMyWave = false;
   m_currentMyWaveTrackId.clear();
   m_myWaveTrackStarted = false;
@@ -43,10 +50,6 @@ void PersonalController::loadMyWave() {
   // Новая сессия волны: недавно сыгранное больше не ограничение.
   m_recentMyWaveTrackIds.clear();
   m_recentMyWaveOrder.clear();
-
-  QueueService *queue = m_playbackController->queueService();
-  queue->clear();
-  queue->clearSource();
 
   emit statusChanged("Загрузка моей волны...");
   m_yandexPersonal->loadMyWave();
@@ -100,12 +103,22 @@ void PersonalController::handleMyWaveReceived(const QList<Track> &tracks, const 
   emit loadingMyWaveChanged();
   emit loadingMoreMyWaveChanged();
 
-  /*
-   * Пока запрос был в пути, пользователь ушёл в плейлист, альбом или
-   * станцию — сессия закрыта. Устаревший ответ не должен перезаписывать
-   * очередь и подменять чужой источник.
-   */
-  if (!m_myWaveQueueActive) {
+  QueueService *queue = m_playbackController->queueService();
+  const bool foreignQueue = queue != nullptr &&
+      queue->sourceType() != QStringLiteral("myWave") &&
+      (queue->count() > 0 || !queue->sourceType().isEmpty());
+
+  if (foreignQueue || !m_myWaveQueueActive) {
+    // Список волны обновляем в модели, но чужую очередь не трогаем:
+    // пользователь мог просто открыть вкладку при играющей или
+    // восстановленной на паузе станции.
+    if (!isMoreBatch) {
+      m_myWaveModel->setTracks(tracks);
+      m_myWaveQueueActive = false;
+    } else {
+      m_myWaveModel->appendTracks(tracks);
+    }
+    m_waitingForMoreMyWave = false;
     return;
   }
 
@@ -116,7 +129,6 @@ void PersonalController::handleMyWaveReceived(const QList<Track> &tracks, const 
     m_waitingForMoreMyWave = false;
     m_myWaveQueueActive = true;
 
-    QueueService *queue = m_playbackController->queueService();
     m_myWaveModel->setTracks(tracks);
     queue->clear();
     queue->addTracks(tracks);
@@ -143,7 +155,6 @@ void PersonalController::handleMyWaveReceived(const QList<Track> &tracks, const 
   if (!isMoreBatch) {
     m_myWaveModel->setTracks(tracks);
 
-    QueueService *queue = m_playbackController->queueService();
     queue->clear();
     queue->addTracks(tracks);
     queue->setSource("Моя волна", "myWave");
@@ -177,7 +188,6 @@ void PersonalController::handleMyWaveReceived(const QList<Track> &tracks, const 
 
   m_waitingForMoreMyWave = false;
 
-  QueueService *queue = m_playbackController->queueService();
   queue->setSource("Моя волна", "myWave");
 
   if (!queue->hasNext() || queue->repeatMode() == QueueService::RepeatOne) {

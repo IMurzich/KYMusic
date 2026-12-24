@@ -76,9 +76,17 @@ public:
   bool playQueueTrack(int index);
   void playCurrent();
 
+  // Восстанавливает очередь и текущий трек в состоянии паузы: звук не
+  // запускается, позиция применится при первом resume().
+  void restoreQueuePaused(const QueueService::State &queueState, qint64 positionMs);
+  bool hasPendingRestore() const;
+  qint64 pendingRestorePositionMs() const;
+  qint64 playbackPositionMs() const;
+
   void pause();
   void resume();
   void stop();
+  void seek(qint64 positionMs);
 
   bool next();
   bool previous();
@@ -99,8 +107,13 @@ signals:
       const QString &sourceType,
       const QString &sourceTitle);
 
+  // Пользователь явно запросил воспроизведение — отложенное восстановление
+  // сохранённой станции при старте больше не нужно.
+  void playbackRequested();
+
   void currentTrackChanged();
   void stateChanged();
+  void positionChanged();
 
   void playbackError(const QString &message);
 
@@ -113,9 +126,10 @@ private:
   void setState(PlaybackState state);
 
   void handlePlaybackFinished();
+  void playTrackInternal(const Track &track, qint64 startPositionMs);
 
   // Воспроизведение трека из кэша: без обращения к сети.
-  void playCachedFile(const Track &track, const QString &path);
+  void playCachedFile(const Track &track, const QString &path, qint64 startPositionMs);
 
   // Пора ли переходить в следующий трек перекрёстным затуханием, и сам
   // переход: заводим следующий трек до того, как текущий доиграет. Трек из
@@ -162,7 +176,8 @@ private:
 
   void playStream(
       const QString &trackId,
-      const QString &streamUrl);
+      const QString &streamUrl,
+      qint64 startPositionMs);
 
   void startStreamProxy(
       const QString &trackId,
@@ -188,6 +203,21 @@ private:
   PlaybackState m_state = Idle;
   QString m_currentCodec;
   int m_currentBitrate = 0;
+
+  // Отложенное восстановление: очередь уже в QueueService, а источник
+  // загрузится только по явному resume().
+  QString m_pendingRestoreTrackId;
+  qint64 m_pendingRestorePositionMs = -1;
+
+  // Начальная позиция для только что запрошенного источника (в том числе
+  // асинхронно пришедшего URL потока).
+  QString m_pendingStartTrackId;
+  qint64 m_pendingStartPositionMs = 0;
+
+  // Подстраховка: если QMediaPlayer не применил позицию до play(),
+  // досылаем seek после фактического старта трека.
+  QString m_startSeekTrackId;
+  qint64 m_startSeekPositionMs = -1;
 
   std::unique_ptr<SystemMediaControls> m_systemMediaControls;
 

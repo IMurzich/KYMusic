@@ -106,6 +106,7 @@ Item {
 
         currentSection: root.currentSection
         stationActive: root.stationsController !== null ? root.stationsController.stationActive : false
+        trackWaveActive: root.stationsController !== null ? root.stationsController.trackWaveActive : false
         stationPageActive: root.currentPageType === "station"
         activeStationType: root.stationsController !== null ? root.stationsController.activeStationType : ""
         activeStationTag: root.stationsController !== null ? root.stationsController.activeStationTag : ""

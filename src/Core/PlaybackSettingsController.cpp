@@ -1,5 +1,6 @@
 #include "PlaybackSettingsController.h"
 #include "../Player/PlayerService.h"
+#include "StationStateStore.h"
 #include <QSettings>
 
 namespace {
@@ -15,6 +16,7 @@ PlaybackSettingsController::PlaybackSettingsController(PlayerService *playerServ
   QSettings settings;
   m_crossfadeSeconds =
       qBound(0, settings.value(kCrossfadeKey, m_crossfadeSeconds).toInt(), kMaxCrossfadeSeconds);
+  m_saveStationEnabled = StationStateStore::isSaveEnabled(settings);
 
   m_playerService->setCrossfadeMs(m_crossfadeSeconds * 1000);
 }
@@ -35,4 +37,19 @@ void PlaybackSettingsController::setCrossfadeSeconds(int seconds) {
   settings.setValue(kCrossfadeKey, bounded);
 
   emit crossfadeSecondsChanged();
+}
+
+bool PlaybackSettingsController::saveStationEnabled() const {
+  return m_saveStationEnabled;
+}
+
+void PlaybackSettingsController::setSaveStationEnabled(bool enabled) {
+  if (m_saveStationEnabled == enabled) return;
+
+  m_saveStationEnabled = enabled;
+
+  QSettings settings;
+  StationStateStore::setSaveEnabled(settings, enabled);
+
+  emit saveStationEnabledChanged(enabled);
 }

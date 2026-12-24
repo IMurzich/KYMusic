@@ -3,7 +3,7 @@
 #include "AppController.h"
 
 void AppController::play() {
-  m_playerService->play();
+  m_playbackController->resume();
 }
 
 void AppController::pause() {
@@ -11,7 +11,15 @@ void AppController::pause() {
 }
 
 void AppController::stop() {
-  m_playerService->stop();
+  if (m_stationsController &&
+      (m_stationsController->isStationActive() || m_stationsController->stationLoading())) {
+    m_stationsController->closeStation();
+    return;
+  }
+
+  clearStationState();
+  m_stationSavingBlocked = true;
+  m_playbackController->stop();
 }
 
 void AppController::next() {
@@ -62,5 +70,5 @@ void AppController::setShuffle(bool enabled) {
 }
 
 void AppController::seek(qint64 position) {
-  m_playerService->seek(position);
+  m_playbackController->seek(position);
 }

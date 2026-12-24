@@ -422,6 +422,34 @@ Item {
         }
 
         RowLayout {
+            Layout.fillWidth: true
+            spacing: 8
+
+            QQC2.CheckBox {
+                id: saveStationCb
+                checked: root.playbackSettings !== null
+                    ? root.playbackSettings.saveStationEnabled
+                    : true
+                onToggled: {
+                    if (root.playbackSettings) {
+                        root.playbackSettings.saveStationEnabled = checked
+                    }
+                }
+            }
+
+            QQC2.Label {
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                text: qsTr("Сохранять станцию для восстановления при следующем запуске")
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: saveStationCb.toggle()
+                }
+            }
+        }
+
+        RowLayout {
             Kirigami.FormData.label: qsTr("Цензура и фильтрация:")
             Layout.fillWidth: true
             spacing: 8

@@ -22,6 +22,7 @@
 #include "PlaybackSettingsController.h"
 #include "PreloadController.h"
 #include "SearchController.h"
+#include "StationStateStore.h"
 #include "StationsController.h"
 #include "StatsController.h"
 #include "ThemeController.h"
@@ -33,6 +34,7 @@
 #include "SleepTimerService.h"
 #include <QObject>
 #include <QString>
+#include <QTimer>
 #include <QVariantList>
 #include <QVariantMap>
 
@@ -484,6 +486,16 @@ private:
   void connectStations();
   void connectPlayback();
   void connectPlayer();
+  void connectStationState();
+
+  // Сохранение и восстановление последней станции/волны по треку.
+  void tryRestoreStationState();
+  void cancelPendingStationRestore();
+  void clearStationState();
+  void scheduleStationStateSave();
+  void saveStationStateNow();
+  void saveStationPlaybackNow();
+  bool hasActiveStationForSave() const;
 
   // Трек относится к ИИ, если хотя бы один его исполнитель есть в базе.
   bool isAiTrack(const Track &track) const;
@@ -555,4 +567,12 @@ private:
   // PlayerService::volume(), чтобы плавное затухание таймера сна не
   // попадало в сохранённое между запусками значение.
   float m_userVolume = 1.0f;
+
+  SavedStationState m_pendingStationState;
+  bool m_saveStationEnabled = true;
+  bool m_stationRestoreAttempted = false;
+  bool m_stationRestoreInProgress = false;
+  bool m_stationSavingBlocked = false;
+  QTimer m_stationSaveTimer;
+  QTimer m_stationPositionTimer;
 };

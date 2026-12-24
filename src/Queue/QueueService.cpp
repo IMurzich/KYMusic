@@ -60,9 +60,9 @@ void QueueService::addTrack(const Track &track) {
   m_originalTracks.append(track);
   m_tracks.append(track);
 
-  if (m_shuffleEnabled)
-    rebuildShuffledQueue();
-
+  // Новый трек дописывается в конец и при включённом shuffle: пересобирать
+  // всю очередь на каждом добавлении нельзя — это сбивает текущий индекс
+  // и порядок, с которым уже синхронизирована модель станции.
   if (m_currentIndex < 0) {
     m_currentIndex = 0;
     emit currentChanged();
@@ -301,6 +301,59 @@ void QueueService::setShuffleEnabled(bool enabled) {
 
 void QueueService::toggleShuffle() {
   setShuffleEnabled(!m_shuffleEnabled);
+}
+
+QueueService::State QueueService::state() const {
+  State state;
+  state.tracks = m_tracks;
+  state.originalTracks = m_originalTracks;
+  state.currentIndex = m_currentIndex;
+  state.sourceTitle = m_sourceTitle;
+  state.sourceType = m_sourceType;
+  state.repeatMode = m_repeatMode;
+  state.shuffleEnabled = m_shuffleEnabled;
+  return state;
+}
+
+void QueueService::restoreState(const State &state) {
+  QList<Track> tracks;
+  tracks.reserve(state.tracks.size());
+  for (const Track &track : state.tracks) {
+    if (!track.id.isEmpty()) tracks.append(track);
+  }
+
+  QList<Track> originalTracks;
+  originalTracks.reserve(state.originalTracks.size());
+  for (const Track &track : state.originalTracks) {
+    if (!track.id.isEmpty()) originalTracks.append(track);
+  }
+  if (originalTracks.isEmpty()) originalTracks = tracks;
+
+  const RepeatMode repeatMode =
+      (state.repeatMode >= RepeatOff && state.repeatMode <= RepeatAll)
+          ? static_cast<RepeatMode>(state.repeatMode)
+          : RepeatOff;
+  const bool shuffleEnabled = state.shuffleEnabled && !originalTracks.isEmpty();
+
+  m_tracks = tracks;
+  m_originalTracks = originalTracks;
+  m_sourceTitle = state.sourceTitle.trimmed();
+  m_sourceType = state.sourceType.trimmed();
+  m_repeatMode = repeatMode;
+  m_shuffleEnabled = shuffleEnabled;
+
+  if (m_tracks.isEmpty()) {
+    m_currentIndex = -1;
+  } else if (state.currentIndex >= 0 && state.currentIndex < m_tracks.size()) {
+    m_currentIndex = state.currentIndex;
+  } else {
+    m_currentIndex = 0;
+  }
+
+  emit currentChanged();
+  emit repeatModeChanged();
+  emit shuffleChanged();
+  emit queueChanged();
 }
 
 void QueueService::rebuildShuffledQueue() {

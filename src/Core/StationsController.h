@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../Models/Station.h"
+#include "../Queue/QueueService.h"
 #include "../Yandex/Catalog/GenreStationModel.h"
 #include <QObject>
 #include <QSet>
@@ -24,6 +25,9 @@ class StationsController : public QObject {
   Q_PROPERTY(bool stationLoading READ stationLoading NOTIFY stationLoadingChanged)
 
   Q_PROPERTY(bool stationActive READ isStationActive NOTIFY activeStationChanged)
+
+  Q_PROPERTY(
+      bool trackWaveActive READ isTrackWave NOTIFY activeStationChanged)
 
   Q_PROPERTY(
       QString activeStationType READ activeStationType NOTIFY activeStationChanged)
@@ -52,12 +56,31 @@ public:
   // фидбека и добора, что у станции, но источник подписывается иначе.
   Q_INVOKABLE void startTrackWave(const QString &trackId, const QString &title);
 
+  // Пересоздаёт текущую станцию/волну с новой сессией ротора.
+  Q_INVOKABLE void recreateStation();
+
+  // Закрывает станцию: останавливает её, очищает очередь и сохранённое
+  // состояние.
+  Q_INVOKABLE void closeStation();
+
   Q_INVOKABLE void selectStationTrack(int index);
+
+  // Восстанавливает сохранённую станцию/волну с очередью на паузе.
+  // Новая сессия ротора создаётся в фоне для добора и фидбека.
+  bool restoreStation(const QString &type, const QString &tag, const QString &title,
+                      bool trackWave, const QString &seedTrackId,
+                      const QueueService::State &queueState, qint64 positionMs);
+
+  // Сбрасывает активную станцию без остановки плеера: нужно при выходе
+  // из аккаунта, чтобы старая станция не сохранилась под новым uid.
+  void resetActiveStation();
 
   // Вызывается из AppController при playlistExhausted источника "station".
   void handleStationPlaylistExhausted();
 
   bool isStationActive() const;
+  bool isTrackWave() const;
+  QString trackWaveSeedId() const;
 
   // Пропуск текущего трека станции (сыграно x сек).
   void reportStationSkip();
@@ -90,6 +113,13 @@ signals:
   void stationLoadingChanged();
 
   void activeStationChanged();
+
+  // Пользователь явно выбрал станцию или волну — отложенное восстановление
+  // при старте больше не нужно.
+  void explicitStationRequested();
+
+  // Станция закрывается пользователем: сохранённое состояние нужно удалить.
+  void stationClosing();
 
   void statusChanged(const QString &message);
 
@@ -131,6 +161,7 @@ private:
   bool m_stationActive = false;
   bool m_stationPlaying = false;
   bool m_stationNeedsResume = false;
+  bool m_restoreAwaitingSession = false;
   QString m_stationTitle;
   QString m_stationType;
   QString m_stationTag;
