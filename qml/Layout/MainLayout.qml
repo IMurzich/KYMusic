@@ -271,7 +271,8 @@ Item {
     // Страницы разделов не знают про NavigationController, поэтому сообщают о навигации сигналами
     Connections {
         target: root.currentPageType === "section" &&
-                (root.currentSection === "home" || root.currentSection === "genres" || root.currentSection === "library")
+                (root.currentSection === "home" || root.currentSection === "genres" ||
+                 root.currentSection === "library" || root.currentSection === "stations")
             ? pageLoader.item
             : null
 

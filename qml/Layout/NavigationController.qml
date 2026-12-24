@@ -20,7 +20,17 @@ Item {
 
     property var navigationStack: []
 
+    // Страница станции, с которой ушли из раздела: при возврате на этот
+    // раздел её можно восстановить, если станция всё ещё активна.
+    property var savedStationPages: ({})
+
     signal pageLoadRequested(string source, var properties)
+
+    readonly property var stationsController:
+        root.controller !== null && root.controller !== undefined &&
+        root.controller.stationsController !== undefined
+            ? root.controller.stationsController
+            : null
 
     Connections {
         target: root.controller
@@ -55,18 +65,91 @@ Item {
         }
     }
 
+    function isActiveStationForRoute(route) {
+        if (!route || root.stationsController === null) {
+            return false
+        }
+
+        const sc = root.stationsController
+        const sameStation =
+            String(sc.activeStationType || "") === String(route.stationType || "") &&
+            String(sc.activeStationTag || "") === String(route.stationTag || "")
+
+        return sameStation && (sc.stationActive || sc.stationLoading)
+    }
+
+    function clearSavedStationForSection(section) {
+        if (root.savedStationPages[section] === undefined) {
+            return
+        }
+
+        const next = Object.assign({}, root.savedStationPages)
+        delete next[section]
+        root.savedStationPages = next
+    }
+
+    function saveCurrentStationRoute(section) {
+        const next = Object.assign({}, root.savedStationPages)
+        next[section] = {
+            stationType: root.currentStationType,
+            stationTag: root.currentStationTag,
+            title: root.currentGenreTitle
+        }
+        root.savedStationPages = next
+    }
+
     function selectSection(section) {
         if (typeof window !== "undefined" && window.activeOverlay === window.overlayLyrics) {
             window.activeOverlay = window.overlayNone
         }
+
+        const targetSection = String(section || "home")
+        const leavingSection = root.currentSection
+        const sameSection = targetSection === leavingSection
+
+        if (sameSection) {
+            // Повторный выбор текущего раздела возвращает его корень.
+            root.clearSavedStationForSection(leavingSection)
+        } else if (root.currentPageType === "station") {
+            root.saveCurrentStationRoute(leavingSection)
+        } else {
+            root.clearSavedStationForSection(leavingSection)
+        }
+
+        const saved = !sameSection ? root.savedStationPages[targetSection] : undefined
+        if (saved !== undefined && root.isActiveStationForRoute(saved)) {
+            root.currentSection = targetSection
+            root.currentPageType = "station"
+            root.currentDetailId = String(saved.stationType || "") + ":" + String(saved.stationTag || "")
+            root.currentStationType = String(saved.stationType || "")
+            root.currentStationTag = String(saved.stationTag || "")
+            root.currentGenreTitle = String(saved.title || "Станция")
+            root.currentGenreImage = ""
+            root.currentGenreColor = ""
+            root.navigationStack = [{
+                type: "section",
+                section: targetSection,
+                id: ""
+            }]
+
+            root.requestPageLoad()
+            return
+        }
+
+        if (saved !== undefined) {
+            root.clearSavedStationForSection(targetSection)
+        }
+
         root.navigationStack = []
 
-        root.currentSection = String(section || "home")
+        root.currentSection = targetSection
         root.currentPageType = "section"
         root.currentDetailId = ""
         root.currentGenreTitle = ""
         root.currentGenreImage = ""
         root.currentGenreColor = ""
+        root.currentStationType = ""
+        root.currentStationTag = ""
 
         root.requestPageLoad()
     }
@@ -103,6 +186,20 @@ Item {
         const tag = String(stationTag || "").trim()
 
         if (type.length === 0 || tag.length === 0) {
+            return
+        }
+
+        // На странице станции другая станция заменяет текущую без
+        // дублирования станций в истории, а та же — просто остаётся открытой.
+        if (root.currentPageType === "station") {
+            const sameStation = root.currentStationType === type && root.currentStationTag === tag
+            root.currentStationType = type
+            root.currentStationTag = tag
+            root.currentDetailId = type + ":" + tag
+            root.currentGenreTitle = title || (sameStation ? root.currentGenreTitle : "Станция")
+            if (!sameStation) {
+                root.requestPageLoad()
+            }
             return
         }
 
