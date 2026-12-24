@@ -120,7 +120,11 @@ Item {
         // догрузка должна начинаться только по действию пользователя:
         // колесо вниз, когда список уже у конца (в том числе если он
         // целиком помещается на экране), или прокрутка до низа.
+        // Включаем обработчик только для такого короткого списка: иначе
+        // он перехватывает колесо у самого ListView и прокрутка пропадает.
         WheelHandler {
+            enabled: root.hasTracks && trackList.contentHeight > 0 &&
+                     trackList.contentHeight <= trackList.height
             blocking: false
 
             onWheel: function(event) {
