@@ -1,10 +1,18 @@
 #include "KdeAudioOutputManager.h"
 
 #include "../Playback/PlaybackController.h"
+#include "../Player/AudioOutputPolicy.h"
 #include "../Player/PlayerService.h"
 
 #include <QAudioDevice>
 #include <QMediaDevices>
+#include <QSettings>
+
+namespace {
+
+constexpr auto kAudioOutputDeviceKey = "playback/audioOutputDeviceId";
+
+} // namespace
 
 KdeAudioOutputManager::KdeAudioOutputManager(PlaybackController *playbackController,
                                              PlayerService *playerService,
@@ -16,15 +24,18 @@ KdeAudioOutputManager::KdeAudioOutputManager(PlaybackController *playbackControl
   Q_ASSERT(m_playbackController != nullptr);
   Q_ASSERT(m_playerService != nullptr);
 
-  const QAudioDevice defaultDevice = QMediaDevices::defaultAudioOutput();
-  if (!defaultDevice.isNull()) {
-    m_activeDeviceId = defaultDevice.id();
-    m_activeDeviceDescription = defaultDevice.description();
-    m_hasInitialDevice = true;
-  }
+  QSettings settings;
+  const QString encodedId =
+      settings.value(QString::fromLatin1(kAudioOutputDeviceKey), QString()).toString();
 
+  connect(m_playerService, &PlayerService::audioOutputsChanged, this,
+          &KdeAudioOutputManager::onPlayerAudioOutputsChanged);
+  connect(m_playerService, &PlayerService::audioDeviceChanged, this,
+          &KdeAudioOutputManager::onPlayerAudioDeviceChanged);
   connect(m_mediaDevices, &QMediaDevices::audioOutputsChanged, this,
           &KdeAudioOutputManager::onAudioOutputsChanged);
+
+  m_playerService->setPreferredAudioOutput(Playback::decodeAudioOutputId(encodedId));
 }
 
 KdeAudioOutputManager::~KdeAudioOutputManager() = default;
@@ -43,50 +54,37 @@ QList<QString> KdeAudioOutputManager::availableDeviceNames() const {
 }
 
 QAudioDevice KdeAudioOutputManager::currentDevice() const {
-  const auto devices = availableDevices();
-  for (const auto &dev : devices) {
-    if (dev.id() == m_activeDeviceId) {
-      return dev;
-    }
+  if (m_playerService) {
+    const QAudioDevice device = m_playerService->audioDevice();
+    if (!device.isNull()) return device;
   }
+
   return QMediaDevices::defaultAudioOutput();
 }
 
 QString KdeAudioOutputManager::currentDeviceDescription() const {
-  return m_activeDeviceDescription.isEmpty()
-             ? QMediaDevices::defaultAudioOutput().description()
-             : m_activeDeviceDescription;
+  const QAudioDevice device = currentDevice();
+  return device.isNull() ? QString() : device.description();
 }
 
 QByteArray KdeAudioOutputManager::currentDeviceId() const {
-  return m_activeDeviceId;
+  return m_playerService ? m_playerService->audioDevice().id() : QByteArray();
+}
+
+QByteArray KdeAudioOutputManager::preferredDeviceId() const {
+  return m_playerService ? m_playerService->preferredAudioOutputId() : QByteArray();
 }
 
 void KdeAudioOutputManager::setDevice(const QAudioDevice &device) {
-  if (device.isNull()) {
-    return;
-  }
+  if (device.isNull()) return;
 
-  m_activeDeviceId = device.id();
-  m_activeDeviceDescription = device.description();
-  m_hasInitialDevice = true;
-
-  if (m_playerService) {
-    m_playerService->setAudioDevice(device);
-  }
-
-  emit currentDeviceChanged();
-  emit audioOutputsUpdated();
+  applyPreferredDevice(device.id());
 }
 
 void KdeAudioOutputManager::setDeviceById(const QByteArray &id) {
-  const auto devices = availableDevices();
-  for (const auto &dev : devices) {
-    if (dev.id() == id) {
-      setDevice(dev);
-      return;
-    }
-  }
+  if (!hasDevice(id)) return;
+
+  applyPreferredDevice(id);
 }
 
 void KdeAudioOutputManager::setDeviceByName(const QString &description) {
@@ -106,31 +104,57 @@ void KdeAudioOutputManager::setDeviceByIndex(int index) {
   }
 }
 
-void KdeAudioOutputManager::onAudioOutputsChanged() {
-  const auto devices = availableDevices();
-  bool activeStillPresent = false;
+void KdeAudioOutputManager::useSystemDefaultDevice() {
+  applyPreferredDevice(QByteArray());
+}
 
-  for (const auto &dev : devices) {
-    if (dev.id() == m_activeDeviceId) {
-      activeStillPresent = true;
-      break;
-    }
+void KdeAudioOutputManager::applyPreferredDevice(const QByteArray &id) {
+  if (!m_playerService) return;
+
+  m_playerService->setPreferredAudioOutput(id);
+
+  QSettings settings;
+  settings.setValue(QString::fromLatin1(kAudioOutputDeviceKey),
+                    Playback::encodeAudioOutputId(id));
+  settings.sync();
+}
+
+bool KdeAudioOutputManager::hasDevice(const QByteArray &id) const {
+  if (id.isEmpty()) return false;
+
+  for (const QAudioDevice &device : availableDevices()) {
+    if (device.id() == id) return true;
   }
 
-  // Если активное устройство пропало (отключили наушники или BT-гарнитуру)
-  if (m_hasInitialDevice && !activeStillPresent) {
+  return false;
+}
+
+void KdeAudioOutputManager::onAudioOutputsChanged() {
+  const QByteArray activeId = currentDeviceId();
+
+  if (!activeId.isEmpty() && !hasDevice(activeId) && !m_deviceLostNotified) {
+    m_deviceLostNotified = true;
+
     if (m_playbackController &&
         m_playbackController->state() == PlaybackController::Playing) {
       m_playbackController->pause();
     }
-    emit headphonesDisconnected();
 
-    // Автоматически переходим на дефолтное оставшееся устройство
-    const QAudioDevice newDefault = QMediaDevices::defaultAudioOutput();
-    if (!newDefault.isNull()) {
-      setDevice(newDefault);
-    }
+    emit headphonesDisconnected();
+  } else if (hasDevice(activeId)) {
+    m_deviceLostNotified = false;
   }
 
   emit audioOutputsUpdated();
+}
+
+void KdeAudioOutputManager::onPlayerAudioOutputsChanged() {
+  if (hasDevice(currentDeviceId())) m_deviceLostNotified = false;
+
+  emit audioOutputsUpdated();
+}
+
+void KdeAudioOutputManager::onPlayerAudioDeviceChanged() {
+  m_deviceLostNotified = false;
+  emit currentDeviceChanged();
 }

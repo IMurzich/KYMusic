@@ -1,4 +1,5 @@
 #include "PlayerService.h"
+#include "AudioOutputPolicy.h"
 #include "CrossfadeCurve.h"
 
 namespace {
@@ -6,6 +7,11 @@ namespace {
 // Шаг рампы перекрёстного затухания: 30 мс незаметны на слух, но дают
 // ровный переход и не грузят цикл событий.
 constexpr int kFadeTickMs = 30;
+
+// Смена устройства приходит пачкой событий (подключение Bluetooth-гарнитуры
+// меняет профиль и дефолт несколько раз подряд), а каждое setDevice()
+// пересоздаёт приёмник звука. Поэтому ждём, пока события утихнут.
+constexpr int kAudioOutputSwitchDelayMs = 200;
 
 } // namespace
 
@@ -89,6 +95,16 @@ PlayerService::PlayerService(QObject *parent)
 
     applyVolume();
   });
+
+  // Qt запоминает устройство вывода при создании QAudioOutput и сам за
+  // системным устройством по умолчанию не следует: без этого каждый
+  // следующий трек открывал поток на устройстве, что было при запуске.
+  m_audioOutputTimer.setSingleShot(true);
+  m_audioOutputTimer.setInterval(kAudioOutputSwitchDelayMs);
+  connect(&m_audioOutputTimer, &QTimer::timeout, this, &PlayerService::applyAudioOutput);
+
+  connect(&m_mediaDevices, &QMediaDevices::audioOutputsChanged, this,
+          [this]() { m_audioOutputTimer.start(); });
 }
 
 QMediaPlayer &PlayerService::activePlayer() {
@@ -156,6 +172,7 @@ void PlayerService::play() {
 void PlayerService::playUrl(const QString &url) {
   if (url.isEmpty()) return;
 
+  applyPendingAudioOutput();
   cancelFade();
   playOnActiveVoice(url, nullptr);
 }
@@ -163,6 +180,7 @@ void PlayerService::playUrl(const QString &url) {
 void PlayerService::playDevice(QIODevice *device) {
   if (!device) return;
 
+  applyPendingAudioOutput();
   cancelFade();
   playOnActiveVoice({}, device);
 }
@@ -177,6 +195,7 @@ void PlayerService::playUrlFading(const QString &url) {
     return;
   }
 
+  applyPendingAudioOutput();
   const bool incomingIsSecond = !m_secondVoiceActive;
   QMediaPlayer &incoming = incomingIsSecond ? m_secondPlayer : m_player;
   QAudioOutput &incomingOutput = incomingIsSecond ? m_secondOutput : m_audioOutput;
@@ -211,6 +230,7 @@ void PlayerService::playDeviceFading(QIODevice *device) {
     return;
   }
 
+  applyPendingAudioOutput();
   const bool incomingIsSecond = !m_secondVoiceActive;
   QMediaPlayer &incoming = incomingIsSecond ? m_secondPlayer : m_player;
   QAudioOutput &incomingOutput = incomingIsSecond ? m_secondOutput : m_audioOutput;
@@ -445,11 +465,67 @@ void PlayerService::stopVoice(bool second, bool clearSource) {
     m_sourceDevice.clear();
 }
 
-void PlayerService::setAudioDevice(const QAudioDevice &device) {
-  if (device.isNull()) return;
-  m_audioOutput.setDevice(device);
-  m_secondOutput.setDevice(device);
-  emit audioDeviceChanged();
+void PlayerService::setPreferredAudioOutput(const QByteArray &id) {
+  if (m_preferredAudioOutputId == id) return;
+
+  m_preferredAudioOutputId = id;
+
+  // Это действие пользователя, а не пачка событий устройств: применяем
+  // сразу, чтобы следующий источник открылся уже на новом устройстве.
+  m_audioOutputTimer.stop();
+  applyAudioOutput();
+}
+
+QByteArray PlayerService::preferredAudioOutputId() const {
+  return m_preferredAudioOutputId;
+}
+
+void PlayerService::applyPendingAudioOutput() {
+  if (!m_audioOutputTimer.isActive()) return;
+
+  m_audioOutputTimer.stop();
+  applyAudioOutput();
+}
+
+void PlayerService::applyAudioOutput() {
+  const QList<QAudioDevice> devices = m_mediaDevices.audioOutputs();
+  QList<QByteArray> availableIds;
+  availableIds.reserve(devices.size());
+
+  for (const QAudioDevice &device : devices)
+    availableIds.append(device.id());
+
+  const QAudioDevice fallback = QMediaDevices::defaultAudioOutput();
+  const QByteArray targetId =
+      Playback::resolveAudioOutputId(m_preferredAudioOutputId, fallback.id(), availableIds);
+
+  // Устройство берём из свежего списка, а не из сохранённой копии: у копии
+  // устаревают флаг и описание после переподключения.
+  QAudioDevice target = fallback;
+
+  for (const QAudioDevice &device : devices) {
+    if (device.id() == targetId) {
+      target = device;
+      break;
+    }
+  }
+
+  bool changed = false;
+
+  // Оба голоса идут на одно устройство: затухающий должен звучать там же,
+  // где и приходящий.
+  if (!target.isNull()) {
+    for (QAudioOutput *output : {&m_audioOutput, &m_secondOutput}) {
+      if (Playback::audioOutputIdToFollow(output->device().id(), target.id())) {
+        output->setDevice(target);
+        changed = true;
+      }
+    }
+  }
+
+  if (changed) emit audioDeviceChanged();
+
+  emit audioOutputsChanged();
 }
 
 QAudioDevice PlayerService::audioDevice() const {

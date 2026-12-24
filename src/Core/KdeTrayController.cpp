@@ -308,16 +308,35 @@ void KdeTrayController::updateAudioOutputsSubmenu() {
   qDeleteAll(m_audioOutputsGroup->actions());
 
   const auto devices = m_audioManager->availableDevices();
-  const QByteArray currentId = m_audioManager->currentDeviceId();
+  const QByteArray preferredId = m_audioManager->preferredDeviceId();
+
+  bool preferredAvailable = false;
+  for (const auto &dev : devices) {
+    if (dev.id() == preferredId) {
+      preferredAvailable = true;
+      break;
+    }
+  }
+
+  QAction *defaultAct = m_audioOutputsMenu->addAction(tr("Системное по умолчанию"));
+  defaultAct->setCheckable(true);
+  defaultAct->setActionGroup(m_audioOutputsGroup);
+  defaultAct->setChecked(preferredId.isEmpty() || !preferredAvailable);
+  connect(defaultAct, &QAction::triggered, this, [this]() {
+    if (m_audioManager) {
+      m_audioManager->useSystemDefaultDevice();
+    }
+  });
+
+  if (!devices.isEmpty()) {
+    m_audioOutputsMenu->addSeparator();
+  }
 
   for (const auto &dev : devices) {
     QAction *act = m_audioOutputsMenu->addAction(dev.description());
     act->setCheckable(true);
     act->setActionGroup(m_audioOutputsGroup);
-
-    if (dev.id() == currentId) {
-      act->setChecked(true);
-    }
+    act->setChecked(!preferredId.isEmpty() && dev.id() == preferredId);
 
     const QByteArray devId = dev.id();
     connect(act, &QAction::triggered, this, [this, devId]() {

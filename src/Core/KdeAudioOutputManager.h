@@ -3,7 +3,6 @@
 #include <QAudioDevice>
 #include <QList>
 #include <QObject>
-#include <QPointer>
 
 class QMediaDevices;
 class PlaybackController;
@@ -27,12 +26,14 @@ public:
   QAudioDevice currentDevice() const;
   QString currentDeviceDescription() const;
   QByteArray currentDeviceId() const;
+  QByteArray preferredDeviceId() const;
 
 public slots:
   void setDevice(const QAudioDevice &device);
   void setDeviceById(const QByteArray &id);
   void setDeviceByName(const QString &description);
   void setDeviceByIndex(int index);
+  void useSystemDefaultDevice();
 
 signals:
   void currentDeviceChanged();
@@ -41,13 +42,15 @@ signals:
 
 private slots:
   void onAudioOutputsChanged();
+  void onPlayerAudioOutputsChanged();
+  void onPlayerAudioDeviceChanged();
 
 private:
+  void applyPreferredDevice(const QByteArray &id);
+  bool hasDevice(const QByteArray &id) const;
+
   PlaybackController *m_playbackController = nullptr;
   PlayerService *m_playerService = nullptr;
   QMediaDevices *m_mediaDevices = nullptr;
-
-  QByteArray m_activeDeviceId;
-  QString m_activeDeviceDescription;
-  bool m_hasInitialDevice = false;
+  bool m_deviceLostNotified = false;
 };

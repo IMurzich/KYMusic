@@ -3,6 +3,7 @@
 #include <QAudioDevice>
 #include <QAudioOutput>
 #include <QIODevice>
+#include <QMediaDevices>
 #include <QMediaPlayer>
 #include <QObject>
 #include <QPointer>
@@ -60,7 +61,11 @@ public slots:
   void setMuted(bool muted);
   void toggleMute();
 
-  void setAudioDevice(const QAudioDevice &device);
+  // Явный выбор устройства вывода; пустой id — системное устройство по
+  // умолчанию. Предпочтение помнится, даже если устройства сейчас нет:
+  // когда оно появится, выход перейдёт на него.
+  void setPreferredAudioOutput(const QByteArray &id);
+  QByteArray preferredAudioOutputId() const;
   QAudioDevice audioDevice() const;
 
   void setPlaybackRate(qreal rate);
@@ -68,6 +73,9 @@ public slots:
 signals:
   void playbackRateChanged();
   void audioDeviceChanged();
+  // Устройства вывода пересмотрены после успокоения событий или смены
+  // предпочтения. К этому моменту кэш списка устройств уже обновлён.
+  void audioOutputsChanged();
   void playingChanged();
   void playbackStarted();
   void playbackPaused();
@@ -85,6 +93,8 @@ signals:
 
 private:
   void applyVolume();
+  void applyAudioOutput();
+  void applyPendingAudioOutput();
   void startFade();
   void finishFade();
   void cancelFade();
@@ -97,12 +107,16 @@ private:
   QMediaPlayer &idlePlayer();
   QAudioOutput &idleOutput();
 
+  // Создан до голосов: устройства нужны, пока живы выходы.
+  QMediaDevices m_mediaDevices;
+
   QMediaPlayer m_player;
   QAudioOutput m_audioOutput;
   QMediaPlayer m_secondPlayer;
   QAudioOutput m_secondOutput;
 
   QTimer m_fadeTimer;
+  QTimer m_audioOutputTimer;
 
   // Какой голос считается активным и идёт ли сейчас переход.
   bool m_secondVoiceActive = false;
@@ -110,6 +124,9 @@ private:
   bool m_fadeFromSecond = false;
   qint64 m_fadeElapsedMs = 0;
   int m_crossfadeMs = 0;
+
+  // Пусто — системное устройство по умолчанию.
+  QByteArray m_preferredAudioOutputId;
 
   float m_volume = 1.0f;
   bool m_muted = false;
