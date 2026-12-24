@@ -102,6 +102,12 @@ AppController::AppController(YandexAuth *auth, AccountService *accountService, Q
       settings.value(QStringLiteral("content/autoDislikeAi"), false).toBool();
   m_skipAiTracks = settings.value(QStringLiteral("content/skipAi"), false).toBool();
 
+  // Громкость сохраняется между запусками: значение читается в том же
+  // QSettings, что и остальные настройки приложения.
+  const float savedVolume = settings.value(QStringLiteral("audio/volume"), 1.0).toFloat();
+  m_userVolume = qBound(0.0f, savedVolume, 1.0f);
+  m_playerService->setVolume(m_userVolume);
+
   TrackListModelBase::setTrackFilter([this](const Track &track) {
     if (!m_hideAiTracks) {
       return true;
@@ -195,6 +201,14 @@ AppController::AppController(YandexAuth *auth, AccountService *accountService, Q
 
   // TODO(#482): вынести uid-провайдер в PlaybackController
   m_accountService->loadAccount();
+}
+
+AppController::~AppController() {
+  // Уровень громкости сохраняется только при штатном закрытии
+  // приложения и только пользовательский, без затухания таймера сна.
+  QSettings settings;
+  settings.setValue(QStringLiteral("audio/volume"), m_userVolume);
+  settings.sync();
 }
 
 void AppController::connectAccount() {
@@ -1429,6 +1443,7 @@ float AppController::volume() const {
 
 void AppController::setVolume(float volume) {
   m_playerService->setVolume(volume);
+  m_userVolume = m_playerService->volume();
 }
 
 void AppController::loadGenres() {

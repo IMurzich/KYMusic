@@ -193,6 +193,7 @@ class AppController : public QObject {
 public:
   explicit AppController(YandexAuth *auth, AccountService *accountService,
                          QObject *parent = nullptr);
+  ~AppController() override;
 
   Q_INVOKABLE void search(const QString &query);
 
@@ -549,4 +550,9 @@ private:
   bool m_autoDislikeAiTracks = false;
   bool m_skipAiTracks = false;
   int m_aiSkipStreak = 0;
+
+  // Громкость, выбранная пользователем. Храним отдельно от
+  // PlayerService::volume(), чтобы плавное затухание таймера сна не
+  // попадало в сохранённое между запусками значение.
+  float m_userVolume = 1.0f;
 };
