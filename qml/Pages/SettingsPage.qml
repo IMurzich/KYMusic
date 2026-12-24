@@ -383,7 +383,7 @@ Item {
                     required property var modelData
 
                     text: modelData.title
-                    checked: root.controller && root.controller.audioQualityController
+                    checked: Boolean(root.controller && root.controller.audioQualityController)
                         ? root.controller.audioQualityController.quality === modelData.key
                         : (modelData.key === "high")
 
@@ -456,9 +456,9 @@ Item {
 
             QQC2.CheckBox {
                 id: censorBypassCb
-                checked: root.controller &&
+                checked: Boolean(root.controller &&
                     root.controller.audioQualityController &&
-                    root.controller.audioQualityController.censorBypass
+                    root.controller.audioQualityController.censorBypass)
                 onToggled: {
                     if (root.controller && root.controller.audioQualityController) {
                         root.controller.audioQualityController.setCensorBypass(checked)
@@ -565,7 +565,7 @@ Item {
                 text: (root.controller && root.controller.sleepTimerService && root.controller.sleepTimerService.isActive)
                     ? root.controller.sleepTimerService.statusText
                     : qsTr("Не активен")
-                font.bold: root.controller && root.controller.sleepTimerService && root.controller.sleepTimerService.isActive
+                font.bold: Boolean(root.controller && root.controller.sleepTimerService && root.controller.sleepTimerService.isActive)
             }
 
             QQC2.Button {
@@ -582,7 +582,7 @@ Item {
             }
             QQC2.Button {
                 text: qsTr("Отключить")
-                enabled: root.controller && root.controller.sleepTimerService && root.controller.sleepTimerService.isActive
+                enabled: Boolean(root.controller && root.controller.sleepTimerService && root.controller.sleepTimerService.isActive)
                 onClicked: if (root.controller && root.controller.sleepTimerService) root.controller.sleepTimerService.stopTimer()
             }
         }
@@ -691,7 +691,7 @@ Item {
                 QQC2.Button {
                     text: qsTr("Пересканировать")
                     icon.name: "view-refresh"
-                    enabled: root.controller && root.controller.localMusicService && !root.controller.localMusicService.isScanning
+                    enabled: Boolean(root.controller && root.controller.localMusicService && !root.controller.localMusicService.isScanning)
                     onClicked: {
                         if (root.controller && root.controller.localMusicService) {
                             root.controller.localMusicService.rescan()

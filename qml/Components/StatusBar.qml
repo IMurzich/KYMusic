@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import YaMusic 1.0
 
 Label {
     id: root

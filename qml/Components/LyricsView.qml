@@ -696,7 +696,7 @@ Item {
                     QQC2.ToolButton {
                         icon.name: "media-playlist-shuffle"
                         checkable: true
-                        checked: root.controller && root.controller.shuffleEnabled
+                        checked: Boolean(root.controller && root.controller.shuffleEnabled)
                         QQC2.ToolTip.visible: hovered
                         QQC2.ToolTip.text: qsTr("Перемешать")
                         onClicked: {
@@ -744,7 +744,7 @@ Item {
                             ? "media-playlist-repeat-song"
                             : "media-playlist-repeat"
                         checkable: true
-                        checked: root.controller && root.controller.repeatMode !== 0
+                        checked: Boolean(root.controller && root.controller.repeatMode !== 0)
                         QQC2.ToolTip.visible: hovered
                         QQC2.ToolTip.text: qsTr("Повтор")
                         onClicked: {
@@ -797,7 +797,7 @@ Item {
                                     text: modelData.toFixed(2).replace(/\.00$/, "").replace(/0$/, "") + "x"
                                     checkable: true
                                     autoExclusive: true
-                                    checked: root.controller && Math.abs(root.controller.playbackRate - modelData) < 0.05
+                                    checked: Boolean(root.controller && Math.abs(root.controller.playbackRate - modelData) < 0.05)
                                     onTriggered: {
                                         if (root.controller) {
                                             root.controller.setPlaybackRate(modelData)
@@ -813,7 +813,7 @@ Item {
                         id: sleepTimerBtn
                         icon.name: "chronometer"
                         checkable: true
-                        checked: root.controller && root.controller.sleepTimerService && root.controller.sleepTimerService.isActive
+                        checked: Boolean(root.controller && root.controller.sleepTimerService && root.controller.sleepTimerService.isActive)
                         QQC2.ToolTip.visible: hovered
                         QQC2.ToolTip.text: (root.controller && root.controller.sleepTimerService && root.controller.sleepTimerService.isActive)
                             ? (qsTr("Таймер сна: ") + root.controller.sleepTimerService.statusText)
@@ -827,37 +827,37 @@ Item {
                             QQC2.MenuItem {
                                 text: qsTr("15 минут")
                                 checkable: true
-                                checked: root.controller && root.controller.sleepTimerService && root.controller.sleepTimerService.mode === 1
+                                checked: Boolean(root.controller && root.controller.sleepTimerService && root.controller.sleepTimerService.mode === 1)
                                 onTriggered: if (root.controller && root.controller.sleepTimerService) root.controller.sleepTimerService.startTimer(15)
                             }
                             QQC2.MenuItem {
                                 text: qsTr("30 минут")
                                 checkable: true
-                                checked: root.controller && root.controller.sleepTimerService && root.controller.sleepTimerService.mode === 2
+                                checked: Boolean(root.controller && root.controller.sleepTimerService && root.controller.sleepTimerService.mode === 2)
                                 onTriggered: if (root.controller && root.controller.sleepTimerService) root.controller.sleepTimerService.startTimer(30)
                             }
                             QQC2.MenuItem {
                                 text: qsTr("45 минут")
                                 checkable: true
-                                checked: root.controller && root.controller.sleepTimerService && root.controller.sleepTimerService.mode === 3
+                                checked: Boolean(root.controller && root.controller.sleepTimerService && root.controller.sleepTimerService.mode === 3)
                                 onTriggered: if (root.controller && root.controller.sleepTimerService) root.controller.sleepTimerService.startTimer(45)
                             }
                             QQC2.MenuItem {
                                 text: qsTr("60 минут")
                                 checkable: true
-                                checked: root.controller && root.controller.sleepTimerService && root.controller.sleepTimerService.mode === 4
+                                checked: Boolean(root.controller && root.controller.sleepTimerService && root.controller.sleepTimerService.mode === 4)
                                 onTriggered: if (root.controller && root.controller.sleepTimerService) root.controller.sleepTimerService.startTimer(60)
                             }
                             QQC2.MenuItem {
                                 text: qsTr("До конца трека / главы")
                                 checkable: true
-                                checked: root.controller && root.controller.sleepTimerService && root.controller.sleepTimerService.mode === 5
+                                checked: Boolean(root.controller && root.controller.sleepTimerService && root.controller.sleepTimerService.mode === 5)
                                 onTriggered: if (root.controller && root.controller.sleepTimerService) root.controller.sleepTimerService.startEndOfTrackTimer()
                             }
                             QQC2.MenuSeparator {}
                             QQC2.MenuItem {
                                 text: qsTr("Отключить таймер")
-                                enabled: root.controller && root.controller.sleepTimerService && root.controller.sleepTimerService.isActive
+                                enabled: Boolean(root.controller && root.controller.sleepTimerService && root.controller.sleepTimerService.isActive)
                                 onTriggered: if (root.controller && root.controller.sleepTimerService) root.controller.sleepTimerService.stopTimer()
                             }
                         }
@@ -1152,7 +1152,7 @@ Item {
                         QQC2.ToolButton {
                             icon.name: "media-playlist-shuffle"
                             checkable: true
-                            checked: root.controller && root.controller.shuffleEnabled
+                            checked: Boolean(root.controller && root.controller.shuffleEnabled)
                             QQC2.ToolTip.visible: hovered
                             QQC2.ToolTip.text: qsTr("Перемешать")
                             onClicked: {
@@ -1200,7 +1200,7 @@ Item {
                                 ? "media-playlist-repeat-song"
                                 : "media-playlist-repeat"
                             checkable: true
-                            checked: root.controller && root.controller.repeatMode !== 0
+                            checked: Boolean(root.controller && root.controller.repeatMode !== 0)
                             QQC2.ToolTip.visible: hovered
                             QQC2.ToolTip.text: qsTr("Повтор")
                             onClicked: {
@@ -1269,7 +1269,7 @@ Item {
                                         text: modelData.toFixed(2).replace(/\.00$/, "").replace(/0$/, "") + "x"
                                         checkable: true
                                         autoExclusive: true
-                                        checked: root.controller && Math.abs(root.controller.playbackRate - modelData) < 0.05
+                                        checked: Boolean(root.controller && Math.abs(root.controller.playbackRate - modelData) < 0.05)
                                         onTriggered: {
                                             if (root.controller) {
                                                 root.controller.setPlaybackRate(modelData)
@@ -1284,7 +1284,7 @@ Item {
                         QQC2.ToolButton {
                             icon.name: "chronometer"
                             checkable: true
-                            checked: root.controller && root.controller.sleepTimerService && root.controller.sleepTimerService.isActive
+                            checked: Boolean(root.controller && root.controller.sleepTimerService && root.controller.sleepTimerService.isActive)
                             onClicked: mobileSleepTimerMenu.popup()
 
                             QQC2.Menu {
@@ -1295,41 +1295,41 @@ Item {
                                     text: qsTr("15 минут")
                                     checkable: true
                                     autoExclusive: true
-                                    checked: root.controller && root.controller.sleepTimerService && root.controller.sleepTimerService.mode === 1
+                                    checked: Boolean(root.controller && root.controller.sleepTimerService && root.controller.sleepTimerService.mode === 1)
                                     onTriggered: if (root.controller && root.controller.sleepTimerService) root.controller.sleepTimerService.startTimer(15)
                                 }
                                 QQC2.MenuItem {
                                     text: qsTr("30 минут")
                                     checkable: true
                                     autoExclusive: true
-                                    checked: root.controller && root.controller.sleepTimerService && root.controller.sleepTimerService.mode === 2
+                                    checked: Boolean(root.controller && root.controller.sleepTimerService && root.controller.sleepTimerService.mode === 2)
                                     onTriggered: if (root.controller && root.controller.sleepTimerService) root.controller.sleepTimerService.startTimer(30)
                                 }
                                 QQC2.MenuItem {
                                     text: qsTr("45 минут")
                                     checkable: true
                                     autoExclusive: true
-                                    checked: root.controller && root.controller.sleepTimerService && root.controller.sleepTimerService.mode === 3
+                                    checked: Boolean(root.controller && root.controller.sleepTimerService && root.controller.sleepTimerService.mode === 3)
                                     onTriggered: if (root.controller && root.controller.sleepTimerService) root.controller.sleepTimerService.startTimer(45)
                                 }
                                 QQC2.MenuItem {
                                     text: qsTr("60 минут")
                                     checkable: true
                                     autoExclusive: true
-                                    checked: root.controller && root.controller.sleepTimerService && root.controller.sleepTimerService.mode === 4
+                                    checked: Boolean(root.controller && root.controller.sleepTimerService && root.controller.sleepTimerService.mode === 4)
                                     onTriggered: if (root.controller && root.controller.sleepTimerService) root.controller.sleepTimerService.startTimer(60)
                                 }
                                 QQC2.MenuItem {
                                     text: qsTr("До конца трека / главы")
                                     checkable: true
                                     autoExclusive: true
-                                    checked: root.controller && root.controller.sleepTimerService && root.controller.sleepTimerService.mode === 5
+                                    checked: Boolean(root.controller && root.controller.sleepTimerService && root.controller.sleepTimerService.mode === 5)
                                     onTriggered: if (root.controller && root.controller.sleepTimerService) root.controller.sleepTimerService.startEndOfTrackTimer()
                                 }
                                 QQC2.MenuSeparator {}
                                 QQC2.MenuItem {
                                     text: qsTr("Отключить таймер")
-                                    enabled: root.controller && root.controller.sleepTimerService && root.controller.sleepTimerService.isActive
+                                    enabled: Boolean(root.controller && root.controller.sleepTimerService && root.controller.sleepTimerService.isActive)
                                     onTriggered: if (root.controller && root.controller.sleepTimerService) root.controller.sleepTimerService.stopTimer()
                                 }
                             }

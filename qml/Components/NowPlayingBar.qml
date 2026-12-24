@@ -211,7 +211,7 @@ QQC2.ToolBar {
                     ? "starred-symbolic"
                     : "non-starred-symbolic"
                 checkable: true
-                checked: root.controller && root.controller.currentTrackLiked
+                checked: Boolean(root.controller && root.controller.currentTrackLiked)
                 QQC2.ToolTip.visible: hovered
                 QQC2.ToolTip.text: checked
                     ? qsTr("Убрать из «Мне нравится»")
@@ -261,7 +261,7 @@ QQC2.ToolBar {
                 QQC2.ToolButton {
                     icon.name: "media-playlist-shuffle"
                     checkable: true
-                    checked: root.controller && root.controller.shuffleEnabled
+                    checked: Boolean(root.controller && root.controller.shuffleEnabled)
                     QQC2.ToolTip.visible: hovered
                     QQC2.ToolTip.text: qsTr("Перемешать")
                     onClicked: {
@@ -321,7 +321,7 @@ QQC2.ToolBar {
                         ? "media-playlist-repeat-song"
                         : "media-playlist-repeat"
                     checkable: true
-                    checked: root.controller && root.controller.repeatMode !== 0
+                    checked: Boolean(root.controller && root.controller.repeatMode !== 0)
                     QQC2.ToolTip.visible: hovered
                     QQC2.ToolTip.text: {
                         const mode = root.controller ? root.controller.repeatMode : 0
