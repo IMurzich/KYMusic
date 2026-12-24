@@ -106,23 +106,38 @@ Item {
         easing.type: Easing.OutCubic
     }
 
-    TrackContextMenu {
-        id: contextMenu
+    // Меню создаётся при первом открытии: QQC2.Menu с десятком пунктов и
+    // Kirigami.OverlaySheet в каждом делегате стоят сотни мегабайт и секунды
+    // на длинных списках, хотя нужны только для одного клика.
+    Loader {
+        id: contextMenuLoader
 
-        controller: root.controller
-        trackId: root.trackId
-        trackTitle: root.title
-        artist: root.artist
-        artistId: root.artistId
-        album: root.album
-        albumId: root.albumId
-        coverUri: root.coverUri
-        durationMs: root.durationMs
-        liked: root.liked
-        disliked: root.disliked
-        showAdd: root.showAdd
+        active: false
 
-        onAddToPlaylistRequested: root.addRequested(root.trackId, root.albumId)
+        sourceComponent: TrackContextMenu {
+            controller: root.controller
+            trackId: root.trackId
+            trackTitle: root.title
+            artist: root.artist
+            artistId: root.artistId
+            album: root.album
+            albumId: root.albumId
+            coverUri: root.coverUri
+            durationMs: root.durationMs
+            liked: root.liked
+            disliked: root.disliked
+            showAdd: root.showAdd
+
+            onAddToPlaylistRequested: root.addRequested(root.trackId, root.albumId)
+        }
+    }
+
+    function openContextMenu(targetItem, x, y) {
+        contextMenuLoader.active = true
+
+        if (contextMenuLoader.item) {
+            contextMenuLoader.item.popup(targetItem, x, y)
+        }
     }
 
     // Подложка под строку для раскрытия действий свайпа (SwipeListItem стиль)
@@ -477,7 +492,7 @@ Item {
                     implicitHeight: 30
                     QQC2.ToolTip.visible: hovered
                     QQC2.ToolTip.text: qsTr("Действия с треком")
-                    onClicked: contextMenu.popup(moreButton, 0, moreButton.height)
+                    onClicked: root.openContextMenu(moreButton, 0, moreButton.height)
                 }
             }
         }
@@ -498,7 +513,7 @@ Item {
 
             onPressed: function(mouse) {
                 if (mouse.button === Qt.RightButton && root.hasController) {
-                    contextMenu.popup()
+                    root.openContextMenu()
                 }
             }
         }

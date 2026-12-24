@@ -10,10 +10,14 @@ KdeMediaCard {
     property int trackCount: 0
     property int year: 0
 
-    subtitle: {
-        if (root.subtitle && root.subtitle.length > 0) return root.subtitle
-        if (root.trackCount > 0) return qsTr("%1 треков").arg(root.trackCount)
-        if (root.year > 0) return String(root.year)
-        return ""
-    }
+    // Готовая подпись, если её нужно задать снаружи. Отдельное свойство, а не
+    // subtitle: привязка ниже читает именно его, иначе subtitle ссылается сам
+    // на себя и QML сообщает о binding loop на каждой карточке.
+    property string subtitleOverride: ""
+
+    subtitle: root.subtitleOverride.length > 0
+        ? root.subtitleOverride
+        : (root.trackCount > 0
+            ? qsTr("%1 треков").arg(root.trackCount)
+            : (root.year > 0 ? String(root.year) : ""))
 }
