@@ -207,7 +207,7 @@ Item {
             QQC2.CheckBox {
                 id: trayShowCoverCb
                 checked: uiSettings ? uiSettings.trayShowCover : true
-                onToggled: {
+                onClicked: {
                     if (uiSettings) uiSettings.trayShowCover = checked
                 }
             }
@@ -219,7 +219,9 @@ Item {
                 MouseArea {
                     anchors.fill: parent
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: trayShowCoverCb.toggle()
+                    onClicked: {
+                        if (uiSettings) uiSettings.trayShowCover = !uiSettings.trayShowCover
+                    }
                 }
             }
         }
