@@ -4,6 +4,7 @@
 #include "KdeAudioOutputManager.h"
 #include "SleepTimerService.h"
 #include "StationsController.h"
+#include "UiSettings.h"
 #include "../Playback/PlaybackController.h"
 #include "../Player/PlayerService.h"
 
@@ -118,6 +119,10 @@ KdeTrayController::KdeTrayController(AppController *appController,
             &KdeTrayController::onCurrentTrackChanged);
     connect(m_appController, &AppController::playingChanged, this,
             &KdeTrayController::onPlaybackStateChanged);
+    if (m_appController->uiSettings()) {
+      connect(m_appController->uiSettings(), &UiSettings::trayShowCoverChanged, this,
+              &KdeTrayController::renderTrayIcon);
+    }
   }
 
   if (m_audioManager) {
@@ -562,7 +567,9 @@ void KdeTrayController::renderTrayIcon() {
   const QString coverPath = cacheDir + QStringLiteral("/") + trackId + QStringLiteral(".jpg");
 
   QImage coverImage;
-  if (!trackId.isEmpty() && QFile::exists(coverPath)) {
+  const bool showCover =
+      m_appController->uiSettings() ? m_appController->uiSettings()->trayShowCover() : true;
+  if (showCover && !trackId.isEmpty() && QFile::exists(coverPath)) {
     coverImage.load(coverPath);
   }
 

@@ -200,6 +200,30 @@ Item {
             }
         }
 
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 8
+
+            QQC2.CheckBox {
+                id: trayShowCoverCb
+                checked: uiSettings ? uiSettings.trayShowCover : true
+                onToggled: {
+                    if (uiSettings) uiSettings.trayShowCover = checked
+                }
+            }
+
+            QQC2.Label {
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                text: qsTr("Показывать обложку трека на иконке в системном трее")
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: trayShowCoverCb.toggle()
+                }
+            }
+        }
+
         QQC2.Label {
             Kirigami.FormData.label: qsTr("Разделы каталога:")
             Layout.fillWidth: true

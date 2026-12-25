@@ -17,6 +17,7 @@ UiSettings::UiSettings(QObject *parent) : QObject(parent) {
   m_sidebarCompact = AppConfig::read<bool>(QStringLiteral("ui/sidebarCompact"), false);
   m_showMenuBar = AppConfig::read<bool>(QStringLiteral("ui/showMenuBar"), false);
   m_closeToTray = AppConfig::read<bool>(QStringLiteral("ui/closeToTray"), true);
+  m_trayShowCover = AppConfig::read<bool>(QStringLiteral("ui/trayShowCover"), true);
   m_ambientGlow = AppConfig::read<bool>(QStringLiteral("ui/ambientGlow"), true);
   m_layoutMode =
       AppConfig::read<QString>(QStringLiteral("ui/layoutMode"), QStringLiteral("auto"));
@@ -111,6 +112,13 @@ void UiSettings::setCloseToTray(bool value) {
   m_closeToTray = value;
   AppConfig::write(QStringLiteral("ui/closeToTray"), value);
   emit closeToTrayChanged();
+}
+
+void UiSettings::setTrayShowCover(bool value) {
+  if (m_trayShowCover == value) return;
+  m_trayShowCover = value;
+  AppConfig::write(QStringLiteral("ui/trayShowCover"), value);
+  emit trayShowCoverChanged();
 }
 
 void UiSettings::setAmbientGlow(bool value) {

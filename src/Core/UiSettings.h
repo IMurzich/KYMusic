@@ -25,6 +25,7 @@ class UiSettings : public QObject {
                  sidebarCompactChanged)
   Q_PROPERTY(bool showMenuBar READ showMenuBar WRITE setShowMenuBar NOTIFY showMenuBarChanged)
   Q_PROPERTY(bool closeToTray READ closeToTray WRITE setCloseToTray NOTIFY closeToTrayChanged)
+  Q_PROPERTY(bool trayShowCover READ trayShowCover WRITE setTrayShowCover NOTIFY trayShowCoverChanged)
   Q_PROPERTY(bool ambientGlow READ ambientGlow WRITE setAmbientGlow NOTIFY ambientGlowChanged)
   Q_PROPERTY(QString layoutMode READ layoutMode WRITE setLayoutMode NOTIFY layoutModeChanged)
 
@@ -44,6 +45,7 @@ public:
   bool sidebarCompact() const { return m_sidebarCompact; }
   bool showMenuBar() const { return m_showMenuBar; }
   bool closeToTray() const { return m_closeToTray; }
+  bool trayShowCover() const { return m_trayShowCover; }
   bool ambientGlow() const { return m_ambientGlow; }
   QString layoutMode() const { return m_layoutMode; }
 
@@ -60,6 +62,7 @@ public:
   void setSidebarCompact(bool value);
   void setShowMenuBar(bool value);
   void setCloseToTray(bool value);
+  void setTrayShowCover(bool value);
   void setAmbientGlow(bool value);
   void setLayoutMode(const QString &value);
 
@@ -77,6 +80,7 @@ signals:
   void sidebarCompactChanged();
   void showMenuBarChanged();
   void closeToTrayChanged();
+  void trayShowCoverChanged();
   void ambientGlowChanged();
   void layoutModeChanged();
 
@@ -94,6 +98,7 @@ private:
   bool m_sidebarCompact = false;
   bool m_showMenuBar = false;
   bool m_closeToTray = true;
+  bool m_trayShowCover = true;
   bool m_ambientGlow = true;
   QString m_layoutMode = QStringLiteral("auto");
 };
