@@ -40,6 +40,11 @@ StationsController::StationsController(StationService *stationService,
               return;
             }
 
+            // Обновление уже активной станции в состоянии паузы не должно
+            // запускать звук: новая очередь встанет на первый трек на паузе.
+            const bool keepPaused = isStationActive() &&
+                m_playbackController->state() == PlaybackController::Paused;
+
             m_stationLoading = false;
             m_stationActive = true;
             emit stationLoadingChanged();
@@ -52,10 +57,18 @@ StationsController::StationsController(StationService *stationService,
             m_queueTokens.clear();
             m_currentStationTrackId.clear();
             m_stationTrackStarted = false;
-            m_stationPlaying = false;
+            m_stationPlaying = keepPaused;
             m_stationNeedsResume = false;
             m_tracksModel->clear();
             appendTrackBatch(tracks);
+
+            if (keepPaused && queue->count() > 0) {
+              queue->setCurrentIndex(0);
+              const Track firstTrack = queue->currentTrack();
+              m_currentStationTrackId = firstTrack.id;
+              m_stationTrackStarted = false;
+              m_playbackController->restoreQueuePaused(queue->state(), 0);
+            }
           });
 
   connect(m_stationService, &StationService::moreSessionTracksReceived, this,

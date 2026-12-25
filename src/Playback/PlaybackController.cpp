@@ -480,6 +480,11 @@ void PlaybackController::restoreQueuePaused(const QueueService::State &queueStat
   abortStreamProxy();
   m_crossfading = false;
 
+  // Обрываем старый источник плеера: после замены очереди на паузе его
+  // позиция и длительность не должны попасть в отчёт о прослушивании или
+  // в фидбек, а оборванный прокси — прислать завершение старого трека.
+  m_playerService->clearSources();
+
   m_queueService->restoreState(queueState);
 
   const Track track = m_queueService->currentTrack();

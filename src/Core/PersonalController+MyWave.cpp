@@ -317,6 +317,18 @@ void PersonalController::handleMyWaveReceived(const QList<Track> &tracks, const 
   }
 
   if (!isMoreBatch) {
+    // Текущее состояние воспроизведения должно пережить обновление списка:
+    // играющая волна продолжает играть с первого нового трека, а волна на
+    // паузе остаётся на паузе на первом новом треке.
+    const bool wasMyWaveQueue = queue != nullptr &&
+        queue->sourceType() == QStringLiteral("myWave") && queue->count() > 0;
+    const PlaybackController::PlaybackState previousState = m_playbackController->state();
+    const bool wasPlaying = wasMyWaveQueue &&
+        (previousState == PlaybackController::Playing ||
+         previousState == PlaybackController::Loading);
+    const bool wasPaused =
+        wasMyWaveQueue && previousState == PlaybackController::Paused;
+
     m_myWaveModel->setTracks(tracks);
 
     queue->clear();
@@ -325,6 +337,30 @@ void PersonalController::handleMyWaveReceived(const QList<Track> &tracks, const 
 
     m_myWaveQueueActive = true;
     m_waitingForMoreMyWave = false;
+
+    if (wasPaused) {
+      const QueueService::State queueState = queue->state();
+      m_playbackController->restoreQueuePaused(queueState, 0);
+
+      const Track firstTrack = queue->currentTrack();
+      m_currentMyWaveTrackId = firstTrack.id;
+      m_myWaveTrackStarted = false;
+      emit myWaveSessionChanged();
+      return;
+    }
+
+    if (wasPlaying && queue->setCurrentIndex(0)) {
+      const Track firstTrack = queue->currentTrack();
+      if (!firstTrack.id.isEmpty()) {
+        m_currentMyWaveTrackId = firstTrack.id;
+        m_myWaveTrackStarted = false;
+        markMyWaveTrackPlayed(firstTrack.id);
+        m_playbackController->playTrack(firstTrack);
+        emit myWaveSessionChanged();
+        return;
+      }
+    }
+
     emit myWaveSessionChanged();
     return;
   }
