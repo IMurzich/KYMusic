@@ -55,7 +55,7 @@ Item {
         QQC2.ScrollBar.vertical: QQC2.ScrollBar {
             id: genresScrollBar
             policy: QQC2.ScrollBar.AsNeeded
-            width: root.isMobile ? 3 : 10
+            implicitWidth: root.isMobile ? 3 : 10
             opacity: root.isMobile ? (active ? 0.5 : 0) : 1
             Behavior on opacity { NumberAnimation { duration: 150 } }
         }

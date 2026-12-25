@@ -295,7 +295,7 @@ Item {
 
                         ScrollBar.vertical: ScrollBar {
                             policy: ScrollBar.AsNeeded
-                            width: (typeof window !== "undefined" && window.isMobileMode) ? 3 : 10
+                            implicitWidth: (typeof window !== "undefined" && window.isMobileMode) ? 3 : 10
                             opacity: (typeof window !== "undefined" && window.isMobileMode) ? (active ? 0.5 : 0) : 1
                             Behavior on opacity { NumberAnimation { duration: 150 } }
                         }
@@ -357,7 +357,7 @@ Item {
 
                         ScrollBar.vertical: ScrollBar {
                             policy: ScrollBar.AsNeeded
-                            width: (typeof window !== "undefined" && window.isMobileMode) ? 3 : 10
+                            implicitWidth: (typeof window !== "undefined" && window.isMobileMode) ? 3 : 10
                             opacity: (typeof window !== "undefined" && window.isMobileMode) ? (active ? 0.5 : 0) : 1
                             Behavior on opacity { NumberAnimation { duration: 150 } }
                         }
@@ -494,7 +494,7 @@ Item {
 
                         ScrollBar.vertical: ScrollBar {
                             policy: ScrollBar.AsNeeded
-                            width: (typeof window !== "undefined" && window.isMobileMode) ? 3 : 10
+                            implicitWidth: (typeof window !== "undefined" && window.isMobileMode) ? 3 : 10
                             opacity: (typeof window !== "undefined" && window.isMobileMode) ? (active ? 0.5 : 0) : 1
                             Behavior on opacity { NumberAnimation { duration: 150 } }
                         }
@@ -604,7 +604,7 @@ Item {
 
                         ScrollBar.vertical: ScrollBar {
                             policy: ScrollBar.AsNeeded
-                            width: (typeof window !== "undefined" && window.isMobileMode) ? 3 : 10
+                            implicitWidth: (typeof window !== "undefined" && window.isMobileMode) ? 3 : 10
                             opacity: (typeof window !== "undefined" && window.isMobileMode) ? (active ? 0.5 : 0) : 1
                             Behavior on opacity { NumberAnimation { duration: 150 } }
                         }
@@ -736,7 +736,7 @@ Item {
 
                         ScrollBar.vertical: ScrollBar {
                             policy: ScrollBar.AsNeeded
-                            width: root.isMobile ? 4 : undefined
+                            implicitWidth: root.isMobile ? 4 : 10
                         }
 
                         model: root.controller && root.controller.searchController

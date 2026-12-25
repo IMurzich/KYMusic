@@ -66,7 +66,7 @@ Item {
 
                 ScrollBar.vertical: ScrollBar {
                     policy: ScrollBar.AsNeeded
-                    width: (typeof window !== "undefined" && window.isMobileMode) ? 3 : 10
+                    implicitWidth: (typeof window !== "undefined" && window.isMobileMode) ? 3 : 10
                     opacity: (typeof window !== "undefined" && window.isMobileMode) ? (active ? 0.5 : 0) : 1
                     Behavior on opacity { NumberAnimation { duration: 150 } }
                 }

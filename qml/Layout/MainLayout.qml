@@ -199,7 +199,7 @@ Item {
                     policy: contentScrollView.pageIsFillHeight
                         ? ScrollBar.AlwaysOff
                         : ScrollBar.AsNeeded
-                    width: isMobile ? 3 : 10
+                    implicitWidth: isMobile ? 3 : 10
                     interactive: !isMobile
                     opacity: isMobile ? (active ? 0.5 : 0) : 1.0
                     Behavior on opacity { NumberAnimation { duration: 200 } }

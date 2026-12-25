@@ -287,7 +287,7 @@ Item {
 
                         QQC2.ScrollBar.vertical: QQC2.ScrollBar {
                         policy: QQC2.ScrollBar.AsNeeded
-                        width: 3
+                        implicitWidth: 3
                         opacity: active ? 0.5 : 0
                         Behavior on opacity { NumberAnimation { duration: 150 } }
                     }
@@ -1367,7 +1367,7 @@ Item {
 
                     QQC2.ScrollBar.vertical: QQC2.ScrollBar {
                         policy: QQC2.ScrollBar.AsNeeded
-                        width: 3
+                        implicitWidth: 3
                         opacity: active ? 0.5 : 0
                         Behavior on opacity { NumberAnimation { duration: 150 } }
                     }
@@ -1483,7 +1483,7 @@ Item {
 
                         QQC2.ScrollBar.vertical: QQC2.ScrollBar {
                             policy: QQC2.ScrollBar.AsNeeded
-                            width: 3
+                            implicitWidth: 3
                             opacity: active ? 0.5 : 0
                             Behavior on opacity { NumberAnimation { duration: 150 } }
                         }
