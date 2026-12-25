@@ -120,7 +120,10 @@ Item {
         QQC2.ScrollBar.vertical: QQC2.ScrollBar {
             id: waveScrollBar
             policy: QQC2.ScrollBar.AsNeeded
-            width: root.isMobile ? 3 : 10
+            // Явный width у attached-полосы не даёт Qt пересчитать её
+            // позицию, если он отличается от родной ширины стиля:
+            // полоса уезжает за край списка. Задаём implicitWidth.
+            implicitWidth: root.isMobile ? 3 : 10
             opacity: root.isMobile ? (active ? 0.5 : 0) : 1
             Behavior on opacity { NumberAnimation { duration: 150 } }
         }
