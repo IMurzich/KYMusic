@@ -16,6 +16,7 @@
 #include "src/MediaControls/KYMusicDBusService.h"
 #endif
 
+#include "src/Core/AppConfig.h"
 #include "src/Core/AppController.h"
 #include "src/Core/AuthController.h"
 #include "src/Core/KdeAudioOutputManager.h"
@@ -119,6 +120,10 @@ int main(int argc, char *argv[])
 #if !defined(Q_OS_ANDROID)
     KAboutData::setApplicationData(aboutData);
 #endif
+
+    // Переносим настройки из старого QSettings-хранилища в kymusicrc
+    // до создания авторизации и контроллеров, читающих настройки.
+    AppConfig::migrateLegacyIfNeeded();
 
     // Перехват падений ставится до первого окна
     Crash::install(QStringLiteral(YAMUSIC_VERSION));

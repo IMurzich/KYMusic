@@ -6,7 +6,7 @@
 
 #include <QAudioDevice>
 #include <QMediaDevices>
-#include <QSettings>
+#include "AppConfig.h"
 
 namespace {
 
@@ -24,9 +24,8 @@ KdeAudioOutputManager::KdeAudioOutputManager(PlaybackController *playbackControl
   Q_ASSERT(m_playbackController != nullptr);
   Q_ASSERT(m_playerService != nullptr);
 
-  QSettings settings;
   const QString encodedId =
-      settings.value(QString::fromLatin1(kAudioOutputDeviceKey), QString()).toString();
+      AppConfig::read<QString>(QString::fromLatin1(kAudioOutputDeviceKey), QString());
 
   connect(m_playerService, &PlayerService::audioOutputsChanged, this,
           &KdeAudioOutputManager::onPlayerAudioOutputsChanged);
@@ -113,10 +112,8 @@ void KdeAudioOutputManager::applyPreferredDevice(const QByteArray &id) {
 
   m_playerService->setPreferredAudioOutput(id);
 
-  QSettings settings;
-  settings.setValue(QString::fromLatin1(kAudioOutputDeviceKey),
-                    Playback::encodeAudioOutputId(id));
-  settings.sync();
+  AppConfig::write(QString::fromLatin1(kAudioOutputDeviceKey),
+                   Playback::encodeAudioOutputId(id));
 }
 
 bool KdeAudioOutputManager::hasDevice(const QByteArray &id) const {

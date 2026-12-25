@@ -3,7 +3,8 @@
 
 #include <QJsonDocument>
 #include <QJsonObject>
-#include <QSettings>
+#include <KConfig>
+#include <KConfigGroup>
 #include <QTemporaryDir>
 #include <QtTest>
 
@@ -70,13 +71,15 @@ SavedStationState makeState() {
 void StationStateTest::saveLoadRoundTrip() {
   QTemporaryDir dir;
   QVERIFY(dir.isValid());
-  QSettings settings(settingsPath(dir), QSettings::IniFormat);
+  KConfig config(settingsPath(dir), KConfig::SimpleConfig);
+  KConfigGroup settings(&config, QStringLiteral("stations"));
 
   const SavedStationState original = makeState();
   StationStateStore::save(settings, original);
   StationStateStore::savePlayback(settings, original.currentTrackId, original.positionMs);
 
-  QSettings loadedSettings(settingsPath(dir), QSettings::IniFormat);
+  KConfig loadedConfig(settingsPath(dir), KConfig::SimpleConfig);
+  KConfigGroup loadedSettings(&loadedConfig, QStringLiteral("stations"));
   const SavedStationState loaded = StationStateStore::load(loadedSettings);
 
   QVERIFY(loaded.valid);
@@ -97,14 +100,16 @@ void StationStateTest::saveLoadRoundTrip() {
 void StationStateTest::playbackTrackResolvesQueueIndex() {
   QTemporaryDir dir;
   QVERIFY(dir.isValid());
-  QSettings settings(settingsPath(dir), QSettings::IniFormat);
+  KConfig config(settingsPath(dir), KConfig::SimpleConfig);
+  KConfigGroup settings(&config, QStringLiteral("stations"));
 
   SavedStationState state = makeState();
   state.currentIndex = 0;
   StationStateStore::save(settings, state);
   StationStateStore::savePlayback(settings, QStringLiteral("track-2"), 90000);
 
-  QSettings loadedSettings(settingsPath(dir), QSettings::IniFormat);
+  KConfig loadedConfig(settingsPath(dir), KConfig::SimpleConfig);
+  KConfigGroup loadedSettings(&loadedConfig, QStringLiteral("stations"));
   const SavedStationState loaded = StationStateStore::load(loadedSettings);
 
   QVERIFY(loaded.valid);
@@ -118,11 +123,14 @@ void StationStateTest::invalidJsonIsIgnored() {
   QVERIFY(dir.isValid());
 
   {
-    QSettings settings(settingsPath(dir), QSettings::IniFormat);
-    settings.setValue(QStringLiteral("stations/last"), QStringLiteral("{"));
+    KConfig config(settingsPath(dir), KConfig::SimpleConfig);
+    KConfigGroup settings(&config, QStringLiteral("stations"));
+    settings.writeEntry(QStringLiteral("last"), QStringLiteral("{"));
+    settings.sync();
   }
 
-  QSettings loadedSettings(settingsPath(dir), QSettings::IniFormat);
+  KConfig loadedConfig(settingsPath(dir), KConfig::SimpleConfig);
+  KConfigGroup loadedSettings(&loadedConfig, QStringLiteral("stations"));
   QVERIFY(!StationStateStore::load(loadedSettings).valid);
 }
 
@@ -131,15 +139,19 @@ void StationStateTest::missingFieldsAreIgnored() {
   QVERIFY(dir.isValid());
 
   {
-    QSettings settings(settingsPath(dir), QSettings::IniFormat);
+    KConfig config(settingsPath(dir), KConfig::SimpleConfig);
+    KConfigGroup settings(&config, QStringLiteral("stations"));
     QJsonObject object;
     object.insert(QStringLiteral("version"), 1);
     object.insert(QStringLiteral("type"), QStringLiteral("genre"));
-    settings.setValue(QStringLiteral("stations/last"),
-                      QString::fromUtf8(QJsonDocument(object).toJson(QJsonDocument::Compact)));
+    settings.writeEntry(
+        QStringLiteral("last"),
+        QString::fromUtf8(QJsonDocument(object).toJson(QJsonDocument::Compact)));
+    settings.sync();
   }
 
-  QSettings loadedSettings(settingsPath(dir), QSettings::IniFormat);
+  KConfig loadedConfig(settingsPath(dir), KConfig::SimpleConfig);
+  KConfigGroup loadedSettings(&loadedConfig, QStringLiteral("stations"));
   QVERIFY(!StationStateStore::load(loadedSettings).valid);
 }
 
@@ -148,16 +160,18 @@ void StationStateTest::clearRemovesBothKeys() {
   QVERIFY(dir.isValid());
 
   {
-    QSettings settings(settingsPath(dir), QSettings::IniFormat);
+    KConfig config(settingsPath(dir), KConfig::SimpleConfig);
+    KConfigGroup settings(&config, QStringLiteral("stations"));
     StationStateStore::save(settings, makeState());
     StationStateStore::savePlayback(settings, QStringLiteral("track-2"), 1000);
     StationStateStore::clear(settings);
   }
 
-  QSettings loadedSettings(settingsPath(dir), QSettings::IniFormat);
+  KConfig loadedConfig(settingsPath(dir), KConfig::SimpleConfig);
+  KConfigGroup loadedSettings(&loadedConfig, QStringLiteral("stations"));
   QVERIFY(!StationStateStore::load(loadedSettings).valid);
-  QVERIFY(!loadedSettings.contains(QStringLiteral("stations/last")));
-  QVERIFY(!loadedSettings.contains(QStringLiteral("stations/lastPlayback")));
+  QVERIFY(!loadedSettings.hasKey(QStringLiteral("last")));
+  QVERIFY(!loadedSettings.hasKey(QStringLiteral("lastPlayback")));
 }
 
 void StationStateTest::saveEnabledFlag() {
@@ -165,13 +179,15 @@ void StationStateTest::saveEnabledFlag() {
   QVERIFY(dir.isValid());
 
   {
-    QSettings settings(settingsPath(dir), QSettings::IniFormat);
+    KConfig config(settingsPath(dir), KConfig::SimpleConfig);
+    KConfigGroup settings(&config, QStringLiteral("stations"));
     QVERIFY(StationStateStore::isSaveEnabled(settings));
     StationStateStore::setSaveEnabled(settings, false);
   }
 
   {
-    QSettings settings(settingsPath(dir), QSettings::IniFormat);
+    KConfig config(settingsPath(dir), KConfig::SimpleConfig);
+    KConfigGroup settings(&config, QStringLiteral("stations"));
     QVERIFY(!StationStateStore::isSaveEnabled(settings));
   }
 }

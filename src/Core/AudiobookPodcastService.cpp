@@ -2,10 +2,11 @@
 #include "../Playback/PlaybackController.h"
 #include "../Player/PlayerService.h"
 
+#include "AppConfig.h"
+
 #include <QDateTime>
 #include <QJsonArray>
 #include <QJsonDocument>
-#include <QSettings>
 
 #if defined(HAVE_KF6_NOTIFICATIONS) && !defined(Q_OS_ANDROID)
 #include <KNotification>
@@ -171,37 +172,36 @@ void AudiobookPodcastService::onCurrentTrackChanged() {
 }
 
 void AudiobookPodcastService::loadSettings() {
-  QSettings settings;
-  settings.beginGroup(QStringLiteral("Audiobooks"));
-  const QString albumJson = settings.value(QStringLiteral("albumChapters")).toString();
+  KConfigGroup audiobooks = AppConfig::group(QStringLiteral("Audiobooks"));
+  const QString albumJson = audiobooks.readEntry(QStringLiteral("albumChapters"), QString());
   if (!albumJson.isEmpty()) {
     m_albumChapters = QJsonDocument::fromJson(albumJson.toUtf8()).object();
   }
-  const QString trackJson = settings.value(QStringLiteral("trackPositions")).toString();
+  const QString trackJson = audiobooks.readEntry(QStringLiteral("trackPositions"), QString());
   if (!trackJson.isEmpty()) {
     m_trackPositions = QJsonDocument::fromJson(trackJson.toUtf8()).object();
   }
-  settings.endGroup();
 
-  settings.beginGroup(QStringLiteral("Podcasts"));
-  const QString subJson = settings.value(QStringLiteral("subscriptions")).toString();
+  KConfigGroup podcasts = AppConfig::group(QStringLiteral("Podcasts"));
+  const QString subJson = podcasts.readEntry(QStringLiteral("subscriptions"), QString());
   if (!subJson.isEmpty()) {
     m_subscriptions = QJsonDocument::fromJson(subJson.toUtf8()).object();
   }
-  settings.endGroup();
 }
 
 void AudiobookPodcastService::saveSettings() {
-  QSettings settings;
-  settings.beginGroup(QStringLiteral("Audiobooks"));
-  settings.setValue(QStringLiteral("albumChapters"),
-                    QString::fromUtf8(QJsonDocument(m_albumChapters).toJson(QJsonDocument::Compact)));
-  settings.setValue(QStringLiteral("trackPositions"),
-                    QString::fromUtf8(QJsonDocument(m_trackPositions).toJson(QJsonDocument::Compact)));
-  settings.endGroup();
+  KConfigGroup audiobooks = AppConfig::group(QStringLiteral("Audiobooks"));
+  audiobooks.writeEntry(QStringLiteral("albumChapters"),
+                        QString::fromUtf8(QJsonDocument(m_albumChapters)
+                                              .toJson(QJsonDocument::Compact)));
+  audiobooks.writeEntry(QStringLiteral("trackPositions"),
+                        QString::fromUtf8(QJsonDocument(m_trackPositions)
+                                              .toJson(QJsonDocument::Compact)));
+  audiobooks.sync();
 
-  settings.beginGroup(QStringLiteral("Podcasts"));
-  settings.setValue(QStringLiteral("subscriptions"),
-                    QString::fromUtf8(QJsonDocument(m_subscriptions).toJson(QJsonDocument::Compact)));
-  settings.endGroup();
+  KConfigGroup podcasts = AppConfig::group(QStringLiteral("Podcasts"));
+  podcasts.writeEntry(QStringLiteral("subscriptions"),
+                      QString::fromUtf8(QJsonDocument(m_subscriptions)
+                                            .toJson(QJsonDocument::Compact)));
+  podcasts.sync();
 }

@@ -6,15 +6,16 @@
 #endif
 #include <QGuiApplication>
 #include <QPalette>
+#include "AppConfig.h"
 
 ThemeController::ThemeController(QObject *parent) : QObject(parent) {
 #if defined(HAVE_KF6_COLORSCHEME)
   m_schemeManager = new KColorSchemeManager(this);
 #endif
 
-  QSettings settings;
-  m_themeMode = settings.value(QStringLiteral("theme/mode"), QStringLiteral("system")).toString();
-  m_manualDark = settings.value(QStringLiteral("theme/dark"), false).toBool();
+  m_themeMode =
+      AppConfig::read<QString>(QStringLiteral("theme/mode"), QStringLiteral("system"));
+  m_manualDark = AppConfig::read<bool>(QStringLiteral("theme/dark"), false);
 
   reloadColors();
 

@@ -2,7 +2,6 @@ import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import QtQuick.Window
-import QtCore as QC
 import org.kde.kirigami as Kirigami
 import YaMusic 1.0
 
@@ -48,22 +47,20 @@ Window {
     signal expandRequested()
     signal closeRequested()
 
-    QC.Settings {
-        id: miniSettings
-        category: "miniplayer"
-        property int posX: -1
-        property int posY: -1
-    }
+    readonly property var miniSettings:
+        (root.controller && root.controller.miniPlayerSettings)
+            ? root.controller.miniPlayerSettings
+            : null
 
     onXChanged: {
-        if (root.visible && root.x > 0) miniSettings.posX = root.x
+        if (miniSettings && root.visible && root.x > 0) miniSettings.posX = root.x
     }
     onYChanged: {
-        if (root.visible && root.y > 0) miniSettings.posY = root.y
+        if (miniSettings && root.visible && root.y > 0) miniSettings.posY = root.y
     }
 
     function showPlayer() {
-        if (miniSettings.posX > 0 && miniSettings.posY > 0) {
+        if (miniSettings && miniSettings.posX > 0 && miniSettings.posY > 0) {
             root.x = miniSettings.posX
             root.y = miniSettings.posY
         }

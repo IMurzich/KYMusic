@@ -3,7 +3,8 @@
 
 #include <QJsonDocument>
 #include <QJsonObject>
-#include <QSettings>
+#include <KConfig>
+#include <KConfigGroup>
 #include <QTemporaryDir>
 #include <QtTest>
 
@@ -74,13 +75,15 @@ SavedMyWaveSession makeSession() {
 void MyWaveSessionTest::saveLoadRoundTrip() {
   QTemporaryDir dir;
   QVERIFY(dir.isValid());
-  QSettings settings(settingsPath(dir), QSettings::IniFormat);
+  KConfig config(settingsPath(dir), KConfig::SimpleConfig);
+  KConfigGroup settings(&config, QStringLiteral("mywave"));
 
   const SavedMyWaveSession original = makeSession();
   MyWaveSessionStore::save(settings, original);
   MyWaveSessionStore::savePlayback(settings, original.currentTrackId, original.positionMs);
 
-  QSettings loadedSettings(settingsPath(dir), QSettings::IniFormat);
+  KConfig loadedConfig(settingsPath(dir), KConfig::SimpleConfig);
+  KConfigGroup loadedSettings(&loadedConfig, QStringLiteral("mywave"));
   const SavedMyWaveSession loaded = MyWaveSessionStore::load(loadedSettings);
 
   QVERIFY(loaded.valid);
@@ -104,7 +107,8 @@ void MyWaveSessionTest::listOnlySessionDropsPlayback() {
   QVERIFY(dir.isValid());
 
   {
-    QSettings settings(settingsPath(dir), QSettings::IniFormat);
+    KConfig config(settingsPath(dir), KConfig::SimpleConfig);
+    KConfigGroup settings(&config, QStringLiteral("mywave"));
     SavedMyWaveSession state = makeSession();
     MyWaveSessionStore::save(settings, state);
     MyWaveSessionStore::savePlayback(settings, QStringLiteral("track-2"), 5000);
@@ -118,8 +122,9 @@ void MyWaveSessionTest::listOnlySessionDropsPlayback() {
     MyWaveSessionStore::save(settings, state);
   }
 
-  QSettings loadedSettings(settingsPath(dir), QSettings::IniFormat);
-  QVERIFY(!loadedSettings.contains(QStringLiteral("mywave/lastPlayback")));
+  KConfig loadedConfig(settingsPath(dir), KConfig::SimpleConfig);
+  KConfigGroup loadedSettings(&loadedConfig, QStringLiteral("mywave"));
+  QVERIFY(!loadedSettings.hasKey(QStringLiteral("lastPlayback")));
 
   const SavedMyWaveSession loaded = MyWaveSessionStore::load(loadedSettings);
   QVERIFY(loaded.valid);
@@ -131,7 +136,8 @@ void MyWaveSessionTest::listOnlySessionDropsPlayback() {
 void MyWaveSessionTest::playbackTrackResolvesQueueIndex() {
   QTemporaryDir dir;
   QVERIFY(dir.isValid());
-  QSettings settings(settingsPath(dir), QSettings::IniFormat);
+  KConfig config(settingsPath(dir), KConfig::SimpleConfig);
+  KConfigGroup settings(&config, QStringLiteral("mywave"));
 
   SavedMyWaveSession state = makeSession();
   state.currentIndex = 0;
@@ -139,7 +145,8 @@ void MyWaveSessionTest::playbackTrackResolvesQueueIndex() {
   MyWaveSessionStore::save(settings, state);
   MyWaveSessionStore::savePlayback(settings, QStringLiteral("track-2"), 90000);
 
-  QSettings loadedSettings(settingsPath(dir), QSettings::IniFormat);
+  KConfig loadedConfig(settingsPath(dir), KConfig::SimpleConfig);
+  KConfigGroup loadedSettings(&loadedConfig, QStringLiteral("mywave"));
   const SavedMyWaveSession loaded = MyWaveSessionStore::load(loadedSettings);
 
   QVERIFY(loaded.valid);
@@ -153,23 +160,30 @@ void MyWaveSessionTest::invalidJsonAndVersionAreIgnored() {
   QVERIFY(dir.isValid());
 
   {
-    QSettings settings(settingsPath(dir), QSettings::IniFormat);
-    settings.setValue(QStringLiteral("mywave/last"), QStringLiteral("{"));
+    KConfig config(settingsPath(dir), KConfig::SimpleConfig);
+    KConfigGroup settings(&config, QStringLiteral("mywave"));
+    settings.writeEntry(QStringLiteral("last"), QStringLiteral("{"));
+    settings.sync();
   }
 
-  QSettings invalidSettings(settingsPath(dir), QSettings::IniFormat);
+  KConfig invalidConfig(settingsPath(dir), KConfig::SimpleConfig);
+  KConfigGroup invalidSettings(&invalidConfig, QStringLiteral("mywave"));
   QVERIFY(!MyWaveSessionStore::load(invalidSettings).valid);
 
   {
-    QSettings settings(settingsPath(dir), QSettings::IniFormat);
+    KConfig config(settingsPath(dir), KConfig::SimpleConfig);
+    KConfigGroup settings(&config, QStringLiteral("mywave"));
     QJsonObject object;
     object.insert(QStringLiteral("version"), 99);
     object.insert(QStringLiteral("accountUid"), QStringLiteral("12345"));
-    settings.setValue(QStringLiteral("mywave/last"),
-                      QString::fromUtf8(QJsonDocument(object).toJson(QJsonDocument::Compact)));
+    settings.writeEntry(
+        QStringLiteral("last"),
+        QString::fromUtf8(QJsonDocument(object).toJson(QJsonDocument::Compact)));
+    settings.sync();
   }
 
-  QSettings oldVersionSettings(settingsPath(dir), QSettings::IniFormat);
+  KConfig oldVersionConfig(settingsPath(dir), KConfig::SimpleConfig);
+  KConfigGroup oldVersionSettings(&oldVersionConfig, QStringLiteral("mywave"));
   QVERIFY(!MyWaveSessionStore::load(oldVersionSettings).valid);
 }
 
@@ -178,14 +192,18 @@ void MyWaveSessionTest::corruptedQueueKeepsTrackList() {
   QVERIFY(dir.isValid());
 
   {
-    QSettings settings(settingsPath(dir), QSettings::IniFormat);
+    KConfig config(settingsPath(dir), KConfig::SimpleConfig);
+    KConfigGroup settings(&config, QStringLiteral("mywave"));
     QJsonObject object = MyWaveSessionStore::toJson(makeSession());
     object.insert(QStringLiteral("currentIndex"), 50);
-    settings.setValue(QStringLiteral("mywave/last"),
-                      QString::fromUtf8(QJsonDocument(object).toJson(QJsonDocument::Compact)));
+    settings.writeEntry(
+        QStringLiteral("last"),
+        QString::fromUtf8(QJsonDocument(object).toJson(QJsonDocument::Compact)));
+    settings.sync();
   }
 
-  QSettings loadedSettings(settingsPath(dir), QSettings::IniFormat);
+  KConfig loadedConfig(settingsPath(dir), KConfig::SimpleConfig);
+  KConfigGroup loadedSettings(&loadedConfig, QStringLiteral("mywave"));
   const SavedMyWaveSession loaded = MyWaveSessionStore::load(loadedSettings);
 
   QVERIFY(loaded.valid);
@@ -199,14 +217,16 @@ void MyWaveSessionTest::unknownBatchIdsAreDropped() {
   QVERIFY(dir.isValid());
 
   {
-    QSettings settings(settingsPath(dir), QSettings::IniFormat);
+    KConfig config(settingsPath(dir), KConfig::SimpleConfig);
+    KConfigGroup settings(&config, QStringLiteral("mywave"));
     SavedMyWaveSession state = makeSession();
     state.trackBatches.insert(QStringLiteral("track-unknown"), QStringLiteral("batch-x"));
     state.trackBatches.insert(QStringLiteral("track-1"), QString());
     MyWaveSessionStore::save(settings, state);
   }
 
-  QSettings loadedSettings(settingsPath(dir), QSettings::IniFormat);
+  KConfig loadedConfig(settingsPath(dir), KConfig::SimpleConfig);
+  KConfigGroup loadedSettings(&loadedConfig, QStringLiteral("mywave"));
   const SavedMyWaveSession loaded = MyWaveSessionStore::load(loadedSettings);
 
   QVERIFY(loaded.valid);
@@ -220,16 +240,18 @@ void MyWaveSessionTest::clearRemovesBothKeys() {
   QVERIFY(dir.isValid());
 
   {
-    QSettings settings(settingsPath(dir), QSettings::IniFormat);
+    KConfig config(settingsPath(dir), KConfig::SimpleConfig);
+    KConfigGroup settings(&config, QStringLiteral("mywave"));
     MyWaveSessionStore::save(settings, makeSession());
     MyWaveSessionStore::savePlayback(settings, QStringLiteral("track-2"), 1000);
     MyWaveSessionStore::clear(settings);
   }
 
-  QSettings loadedSettings(settingsPath(dir), QSettings::IniFormat);
+  KConfig loadedConfig(settingsPath(dir), KConfig::SimpleConfig);
+  KConfigGroup loadedSettings(&loadedConfig, QStringLiteral("mywave"));
   QVERIFY(!MyWaveSessionStore::load(loadedSettings).valid);
-  QVERIFY(!loadedSettings.contains(QStringLiteral("mywave/last")));
-  QVERIFY(!loadedSettings.contains(QStringLiteral("mywave/lastPlayback")));
+  QVERIFY(!loadedSettings.hasKey(QStringLiteral("last")));
+  QVERIFY(!loadedSettings.hasKey(QStringLiteral("lastPlayback")));
 }
 
 QTEST_GUILESS_MAIN(MyWaveSessionTest)

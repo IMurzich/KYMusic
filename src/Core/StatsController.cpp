@@ -5,16 +5,9 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
-#include <QSettings>
+#include "StatsStore.h"
 
 namespace {
-
-constexpr auto kStatsTracksKey = "stats/tracks";
-constexpr auto kStatsArtistsKey = "stats/artists";
-constexpr auto kStatsTotalPlaysKey = "stats/totalPlays";
-constexpr auto kStatsTotalTimeKey = "stats/totalTime";
-constexpr auto kStatsDaysKey = "stats/days";
-constexpr auto kStatsFirstDateKey = "stats/firstDate";
 
 // Ключ дня "YYYY-MM-DD" для локальной даты.
 QString dayKey(const QDateTime &dt) {
@@ -175,23 +168,25 @@ void StatsController::reset() {
 }
 
 void StatsController::persist() const {
-  QSettings settings;
-  settings.setValue(QLatin1String(kStatsTracksKey), m_tracks);
-  settings.setValue(QLatin1String(kStatsArtistsKey), m_artists);
-  settings.setValue(QLatin1String(kStatsTotalPlaysKey), m_totalPlays);
-  settings.setValue(QLatin1String(kStatsTotalTimeKey), m_totalPlayTimeMs);
-  settings.setValue(QLatin1String(kStatsDaysKey), m_days);
-  settings.setValue(QLatin1String(kStatsFirstDateKey), m_firstRecordedDate);
+  SavedStats stats;
+  stats.valid = true;
+  stats.tracks = m_tracks;
+  stats.artists = m_artists;
+  stats.days = m_days;
+  stats.totalPlays = m_totalPlays;
+  stats.totalPlayTimeMs = m_totalPlayTimeMs;
+  stats.firstRecordedDate = m_firstRecordedDate;
+  StatsStore::save(stats);
 }
 
 void StatsController::load() {
-  QSettings settings;
-  m_tracks = settings.value(QLatin1String(kStatsTracksKey)).toMap();
-  m_artists = settings.value(QLatin1String(kStatsArtistsKey)).toMap();
-  m_totalPlays = settings.value(QLatin1String(kStatsTotalPlaysKey), 0).toInt();
-  m_totalPlayTimeMs = settings.value(QLatin1String(kStatsTotalTimeKey), 0).toLongLong();
-  m_days = settings.value(QLatin1String(kStatsDaysKey)).toMap();
-  m_firstRecordedDate = settings.value(QLatin1String(kStatsFirstDateKey)).toString();
+  const SavedStats stats = StatsStore::load();
+  m_tracks = stats.tracks;
+  m_artists = stats.artists;
+  m_days = stats.days;
+  m_totalPlays = stats.totalPlays;
+  m_totalPlayTimeMs = stats.totalPlayTimeMs;
+  m_firstRecordedDate = stats.firstRecordedDate;
   if (m_firstRecordedDate.isEmpty() && m_totalPlays > 0) {
     m_firstRecordedDate = QDate::currentDate().toString(QStringLiteral("dd.MM.yyyy"));
   }

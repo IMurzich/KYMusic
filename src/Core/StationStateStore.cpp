@@ -8,9 +8,9 @@
 
 namespace {
 
-constexpr auto kStationKey = "stations/last";
-constexpr auto kPlaybackKey = "stations/lastPlayback";
-constexpr auto kSaveEnabledKey = "stations/saveEnabled";
+constexpr auto kStationKey = "last";
+constexpr auto kPlaybackKey = "lastPlayback";
+constexpr auto kSaveEnabledKey = "saveEnabled";
 
 bool isValidState(const SavedStationState &state) {
   if (state.accountUid.trimmed().isEmpty()) return false;
@@ -73,8 +73,8 @@ SavedStationState StationStateStore::fromJson(const QJsonObject &object) {
   return state;
 }
 
-SavedStationState StationStateStore::load(QSettings &settings) {
-  const QString raw = settings.value(QString::fromLatin1(kStationKey)).toString();
+SavedStationState StationStateStore::load(const KConfigGroup &settings) {
+  const QString raw = settings.readEntry(QString::fromLatin1(kStationKey), QString());
   if (raw.isEmpty()) return {};
 
   QJsonParseError parseError;
@@ -84,7 +84,8 @@ SavedStationState StationStateStore::load(QSettings &settings) {
   SavedStationState state = fromJson(document.object());
   if (!state.valid) return state;
 
-  const QString playbackRaw = settings.value(QString::fromLatin1(kPlaybackKey)).toString();
+  const QString playbackRaw =
+      settings.readEntry(QString::fromLatin1(kPlaybackKey), QString());
   if (!playbackRaw.isEmpty()) {
     QJsonParseError playbackError;
     const QJsonDocument playbackDocument =
@@ -114,20 +115,20 @@ SavedStationState StationStateStore::load(QSettings &settings) {
   return state;
 }
 
-void StationStateStore::save(QSettings &settings, const SavedStationState &state) {
+void StationStateStore::save(KConfigGroup &settings, const SavedStationState &state) {
   if (!isValidState(state)) return;
 
   const QString json =
       QString::fromUtf8(QJsonDocument(toJson(state)).toJson(QJsonDocument::Compact));
   const QString key = QString::fromLatin1(kStationKey);
 
-  if (settings.value(key).toString() != json) {
-    settings.setValue(key, json);
+  if (settings.readEntry(key, QString()) != json) {
+    settings.writeEntry(key, json);
     settings.sync();
   }
 }
 
-void StationStateStore::savePlayback(QSettings &settings, const QString &trackId,
+void StationStateStore::savePlayback(KConfigGroup &settings, const QString &trackId,
                                      qint64 positionMs) {
   if (trackId.trimmed().isEmpty()) return;
 
@@ -139,28 +140,28 @@ void StationStateStore::savePlayback(QSettings &settings, const QString &trackId
       QString::fromUtf8(QJsonDocument(object).toJson(QJsonDocument::Compact));
   const QString key = QString::fromLatin1(kPlaybackKey);
 
-  if (settings.value(key).toString() != json) {
-    settings.setValue(key, json);
+  if (settings.readEntry(key, QString()) != json) {
+    settings.writeEntry(key, json);
     settings.sync();
   }
 }
 
-void StationStateStore::clear(QSettings &settings) {
+void StationStateStore::clear(KConfigGroup &settings) {
   const QString stationKey = QString::fromLatin1(kStationKey);
   const QString playbackKey = QString::fromLatin1(kPlaybackKey);
 
-  if (!settings.value(stationKey).isValid() && !settings.value(playbackKey).isValid()) return;
+  if (!settings.hasKey(stationKey) && !settings.hasKey(playbackKey)) return;
 
-  settings.remove(stationKey);
-  settings.remove(playbackKey);
+  settings.deleteEntry(stationKey);
+  settings.deleteEntry(playbackKey);
   settings.sync();
 }
 
-bool StationStateStore::isSaveEnabled(QSettings &settings) {
-  return settings.value(QString::fromLatin1(kSaveEnabledKey), true).toBool();
+bool StationStateStore::isSaveEnabled(const KConfigGroup &settings) {
+  return settings.readEntry(QString::fromLatin1(kSaveEnabledKey), true);
 }
 
-void StationStateStore::setSaveEnabled(QSettings &settings, bool enabled) {
-  settings.setValue(QString::fromLatin1(kSaveEnabledKey), enabled);
+void StationStateStore::setSaveEnabled(KConfigGroup &settings, bool enabled) {
+  settings.writeEntry(QString::fromLatin1(kSaveEnabledKey), enabled);
   settings.sync();
 }

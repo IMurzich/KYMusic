@@ -2,7 +2,6 @@
 
 #include <QColor>
 #include <QObject>
-#include <QSettings>
 
 #if defined(HAVE_KF6_COLORSCHEME)
 class KColorSchemeManager;

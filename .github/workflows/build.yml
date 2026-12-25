@@ -274,6 +274,18 @@ jobs:
           cmake -B build-ecm -S extra-cmake-modules -DCMAKE_INSTALL_PREFIX="${{ env.Qt6_DIR }}"
           sudo cmake --install build-ecm
 
+      - name: Build and install KF6Config for Android
+        run: |
+          git clone --depth 1 --branch v6.10.0 https://invent.kde.org/frameworks/kconfig.git
+          ${{ env.Qt6_DIR }}/bin/qt-cmake \
+            -B build-kconfig \
+            -S kconfig \
+            -DQT_HOST_PATH="${QT_HOST_PATH}" \
+            -DCMAKE_INSTALL_PREFIX="${{ env.Qt6_DIR }}" \
+            -DBUILD_TESTING=OFF
+          cmake --build build-kconfig --parallel
+          cmake --install build-kconfig
+
       - name: Build and install Kirigami for Android
         run: |
           git clone --depth 1 --branch v6.10.0 https://invent.kde.org/frameworks/kirigami.git
@@ -360,8 +372,22 @@ jobs:
         if: runner.os == 'macOS'
         run: brew install ninja
 
+      - name: Build and install ECM and KF6Config
+        shell: bash
+        run: |
+          git clone --depth 1 --branch v6.10.0 https://invent.kde.org/frameworks/extra-cmake-modules.git
+          cmake -B build-ecm -S extra-cmake-modules -DCMAKE_INSTALL_PREFIX="${{ env.Qt6_DIR }}"
+          cmake --install build-ecm
+          git clone --depth 1 --branch v6.10.0 https://invent.kde.org/frameworks/kconfig.git
+          cmake -B build-kconfig -S kconfig \
+            -DCMAKE_PREFIX_PATH="${{ env.Qt6_DIR }}" \
+            -DCMAKE_INSTALL_PREFIX="${{ env.Qt6_DIR }}" \
+            -DBUILD_TESTING=OFF
+          cmake --build build-kconfig --parallel
+          cmake --install build-kconfig
+
       - name: Configure
-        run: cmake -S tests/secret_backend -B build-security -G Ninja -DCMAKE_BUILD_TYPE=Release
+        run: cmake -S tests/secret_backend -B build-security -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="${{ env.Qt6_DIR }}"
 
       - name: Build
         run: cmake --build build-security --parallel

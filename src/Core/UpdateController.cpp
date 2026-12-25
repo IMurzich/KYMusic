@@ -3,9 +3,9 @@
 #include "../Update/UpdateInstaller.h"
 #include <QCoreApplication>
 #include <QDesktopServices>
-#include <QSettings>
 #include <QTimer>
 #include <QUrl>
+#include "AppConfig.h"
 
 namespace {
 
@@ -20,9 +20,9 @@ constexpr auto kSkippedVersionKey = "updates/skippedVersion";
 UpdateController::UpdateController(QObject *parent)
     : QObject(parent), m_checker(new Update::UpdateChecker(this)),
       m_installer(new Update::UpdateInstaller(this)) {
-  QSettings settings;
-  m_autoCheckEnabled = settings.value(kAutoCheckKey, true).toBool();
-  m_skippedVersion = settings.value(kSkippedVersionKey).toString().trimmed();
+  m_autoCheckEnabled = AppConfig::read<bool>(QString::fromLatin1(kAutoCheckKey), true);
+  m_skippedVersion =
+      AppConfig::read<QString>(QString::fromLatin1(kSkippedVersionKey), QString()).trimmed();
 
   connect(m_checker, &Update::UpdateChecker::checkingChanged, this,
           &UpdateController::stateChanged);
@@ -108,8 +108,7 @@ void UpdateController::setAutoCheckEnabled(bool enabled) {
   if (m_autoCheckEnabled == enabled) return;
 
   m_autoCheckEnabled = enabled;
-  QSettings settings;
-  settings.setValue(kAutoCheckKey, enabled);
+  AppConfig::write(QString::fromLatin1(kAutoCheckKey), enabled);
   emit autoCheckEnabledChanged();
 }
 
@@ -237,6 +236,5 @@ void UpdateController::setStatus(const QString &status) {
 void UpdateController::persistSkippedVersion(const QString &version) {
   m_skippedVersion = version;
 
-  QSettings settings;
-  settings.setValue(kSkippedVersionKey, version);
+  AppConfig::write(QString::fromLatin1(kSkippedVersionKey), version);
 }

@@ -2,7 +2,7 @@
 #include "../Playback/PlaybackController.h"
 #include "../Queue/QueueService.h"
 #include "../Yandex/Catalog/SearchService.h"
-#include <QSettings>
+#include "AppConfig.h"
 
 SearchController::SearchController(SearchService *searchService,
                                    PlaybackController *playbackController, QObject *parent)
@@ -12,8 +12,7 @@ SearchController::SearchController(SearchService *searchService,
   Q_ASSERT(m_searchService != nullptr);
   Q_ASSERT(m_playbackController != nullptr);
 
-  QSettings settings;
-  m_history = settings.value(QStringLiteral("search/history")).toStringList();
+  m_history = AppConfig::read<QStringList>(QStringLiteral("search/history"), QStringList());
 
   while (m_history.size() > 10) {
     m_history.removeLast();
@@ -260,8 +259,7 @@ void SearchController::addToHistory(const QString &query) {
 }
 
 void SearchController::saveHistory() const {
-  QSettings settings;
-  settings.setValue(QStringLiteral("search/history"), m_history);
+  AppConfig::write(QStringLiteral("search/history"), m_history);
 }
 
 void SearchController::clearHistory() {

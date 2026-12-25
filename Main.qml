@@ -2,7 +2,6 @@ import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import Qt.labs.platform as Platform
-import QtCore as QC
 import org.kde.kirigami as Kirigami
 import YaMusic 1.0
 
@@ -31,37 +30,18 @@ Kirigami.ApplicationWindow {
     readonly property int overlayNowPlaying: 1
     readonly property int overlayLyrics: 2
 
-    QC.Settings {
-        id: windowSettings
-        category: "ui"
-        property bool showSearch: true
-        property bool showWave: true
-        property bool showReleases: true
-        property bool showGenres: true
-        property bool showStations: true
-        property bool showPodcasts: true
-        property bool showPlaylists: true
-        property bool showSport: true
-        property bool showLiked: true
-        property bool showStats: true
-        property bool sidebarCompact: false
-        property bool showMenuBar: false
-        property bool closeToTray: true
-        property bool ambientGlow: true
-        property string layoutMode: "auto"
-    }
-
-    readonly property alias uiSettings: windowSettings
-    readonly property string layoutModeChoice: windowSettings.layoutMode
+    readonly property var uiSettings:
+        (typeof appController !== "undefined" && appController) ? appController.uiSettings : null
+    readonly property string layoutModeChoice: uiSettings ? uiSettings.layoutMode : "auto"
     readonly property bool isMobileMode: (layoutModeChoice === "mobile") || (layoutModeChoice === "auto" && (Kirigami.Settings.isMobile || window.width < Kirigami.Units.gridUnit * 38))
-    readonly property bool ambientGlowEnabled: windowSettings.ambientGlow
+    readonly property bool ambientGlowEnabled: uiSettings ? uiSettings.ambientGlow : true
 
     property int activeOverlay: overlayNone
-    property bool showMenuBar: windowSettings.showMenuBar
+    property bool showMenuBar: uiSettings ? uiSettings.showMenuBar : false
     property alias sidebarVisible: mainLayout.sidebarVisible
 
     onClosing: function(close) {
-        if (windowSettings.closeToTray && Qt.platform.os !== "android") {
+        if (uiSettings && uiSettings.closeToTray && Qt.platform.os !== "android") {
             close.accepted = false
             window.hide()
         }
@@ -72,7 +52,7 @@ Kirigami.ApplicationWindow {
         enabled: !window.isMobileMode
         onActivated: {
             window.showMenuBar = !window.showMenuBar
-            windowSettings.showMenuBar = window.showMenuBar
+            if (window.uiSettings) window.uiSettings.showMenuBar = window.showMenuBar
         }
     }
 
@@ -337,7 +317,10 @@ Kirigami.ApplicationWindow {
                 checkable: true
                 checked: window.showMenuBar
                 enabled: !window.isMobileMode
-                onTriggered: window.showMenuBar = !window.showMenuBar
+                onTriggered: {
+                    window.showMenuBar = !window.showMenuBar
+                    if (window.uiSettings) window.uiSettings.showMenuBar = window.showMenuBar
+                }
             }
 
             QQC2.Action {
@@ -564,7 +547,10 @@ Kirigami.ApplicationWindow {
                 shortcut: "Ctrl+M"
                 checkable: true
                 checked: window.showMenuBar
-                onTriggered: window.showMenuBar = !window.showMenuBar
+                onTriggered: {
+                    window.showMenuBar = !window.showMenuBar
+                    if (window.uiSettings) window.uiSettings.showMenuBar = window.showMenuBar
+                }
             }
 
             Platform.MenuItem {

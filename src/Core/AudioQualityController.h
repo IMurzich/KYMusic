@@ -2,12 +2,11 @@
 
 #include <QHash>
 #include <QObject>
-#include <QSettings>
 #include <QString>
 
 // Выбор качества аудио при воспроизведении.
 // Значения: "low", "normal", "high", "lossless".
-// Сохраняется в QSettings (ключ "audio/quality").
+// Сохраняется в kymusicrc через AppConfig (ключ "audio/quality").
 class AudioQualityController : public QObject {
   Q_OBJECT
 

@@ -2,7 +2,6 @@ import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Dialogs
 import QtQuick.Layouts
-import QtCore as QC
 import org.kde.kirigami as Kirigami
 import YaMusic 1.0
 import "../Components"
@@ -23,27 +22,8 @@ Item {
     implicitHeight: formLayout.implicitHeight + Kirigami.Units.largeSpacing * 4
     height: implicitHeight
 
-    QC.Settings {
-        id: localUiSettings
-        category: "ui"
-        property bool showSearch: true
-        property bool showWave: true
-        property bool showReleases: true
-        property bool showGenres: true
-        property bool showStations: true
-        property bool showPodcasts: true
-        property bool showPlaylists: true
-        property bool showSport: true
-        property bool showLiked: true
-        property bool showStats: true
-        property bool sidebarCompact: false
-        property bool showMenuBar: false
-        property bool closeToTray: true
-        property bool ambientGlow: true
-        property string layoutMode: "auto"
-    }
-
-    readonly property var uiSettings: (typeof window !== "undefined" && window.uiSettings) ? window.uiSettings : localUiSettings
+    readonly property var uiSettings:
+        (typeof window !== "undefined" && window.uiSettings) ? window.uiSettings : null
 
     FolderDialog {
         id: localMusicFolderDialog

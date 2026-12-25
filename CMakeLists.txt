@@ -59,6 +59,7 @@ if(ECM_FOUND)
 endif()
 
 # Поиск пакетов KDE Frameworks 6
+find_package(KF6Config REQUIRED)
 find_package(KF6Kirigami REQUIRED)
 if(NOT ANDROID)
     find_package(KF6ColorScheme REQUIRED)
@@ -251,11 +252,15 @@ set(
         src/Core/PreloadController.cpp
         src/Core/UpdateController.cpp
         src/Core/StatsController.cpp
+        src/Core/StatsStore.cpp
         src/Core/SleepTimerService.cpp
         src/Core/KdeAudioOutputManager.cpp
         src/Core/OfflineCacheService.cpp
+        src/Core/AppConfig.cpp
         src/Core/AudiobookPodcastService.cpp
         src/Core/LocalMusicService.cpp
+        src/Core/MiniPlayerSettings.cpp
+        src/Core/UiSettings.cpp
 
         # Models
         src/Models/Account.cpp
@@ -785,6 +790,7 @@ target_link_libraries(
         Qt6::Multimedia
 
         KF6::Kirigami
+        KF6::ConfigCore
 )
 
 if(NOT ANDROID)
@@ -1132,6 +1138,7 @@ target_link_libraries(
         tst_station_state
         PRIVATE
         Qt6::Core
+        KF6::ConfigCore
         Qt6::Test
 )
 
@@ -1164,6 +1171,7 @@ target_link_libraries(
         tst_my_wave_session
         PRIVATE
         Qt6::Core
+        KF6::ConfigCore
         Qt6::Test
 )
 
@@ -1173,10 +1181,76 @@ add_test(
 )
 
 qt_add_executable(
+        tst_app_config
+        tests/tst_app_config.cpp
+        src/Core/AppConfig.cpp
+)
+
+set_target_properties(
+        tst_app_config
+        PROPERTIES
+        MACOSX_BUNDLE FALSE
+        WIN32_EXECUTABLE FALSE
+)
+
+target_include_directories(
+        tst_app_config
+        PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}
+)
+
+target_link_libraries(
+        tst_app_config
+        PRIVATE
+        Qt6::Core
+        Qt6::Test
+        KF6::ConfigCore
+)
+
+add_test(
+        NAME app_config
+        COMMAND tst_app_config
+)
+
+qt_add_executable(
+        tst_stats_store
+        tests/tst_stats_store.cpp
+        src/Core/AppConfig.cpp
+        src/Core/StatsStore.cpp
+)
+
+set_target_properties(
+        tst_stats_store
+        PROPERTIES
+        MACOSX_BUNDLE FALSE
+        WIN32_EXECUTABLE FALSE
+)
+
+target_include_directories(
+        tst_stats_store
+        PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}
+)
+
+target_link_libraries(
+        tst_stats_store
+        PRIVATE
+        Qt6::Core
+        Qt6::Test
+        KF6::ConfigCore
+)
+
+add_test(
+        NAME stats_store
+        COMMAND tst_stats_store
+)
+
+qt_add_executable(
         tst_crash_report
         tests/tst_crash_report.cpp
         src/Crash/CrashHandler.cpp
         src/Core/CrashReporter.cpp
+        src/Core/AppConfig.cpp
 )
 
 set_target_properties(
@@ -1190,6 +1264,7 @@ target_link_libraries(
         tst_crash_report
         PRIVATE
         Qt6::Core
+        KF6::ConfigCore
         Qt6::Gui
         Qt6::Test
 )
@@ -1288,6 +1363,7 @@ qt_add_executable(
         tst_secret_store
         tests/tst_secret_store.cpp
         src/Security/SecretStore.cpp
+        src/Core/AppConfig.cpp
 )
 
 set_target_properties(
@@ -1301,6 +1377,7 @@ target_link_libraries(
         tst_secret_store
         PRIVATE
         Qt6::Core
+        KF6::ConfigCore
         Qt6::Test
         kymusic_secret_backend
 )
@@ -1315,6 +1392,7 @@ qt_add_executable(
         tests/tst_token_storage.cpp
         src/Yandex/Auth/YandexTokenStorage.cpp
         src/Security/SecretStore.cpp
+        src/Core/AppConfig.cpp
 )
 
 set_target_properties(
@@ -1328,6 +1406,7 @@ target_link_libraries(
         tst_token_storage
         PRIVATE
         Qt6::Core
+        KF6::ConfigCore
         Qt6::Test
         kymusic_secret_backend
 )

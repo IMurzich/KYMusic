@@ -2,6 +2,7 @@
 
 #include <QJsonDocument>
 #include <QJsonObject>
+#include "AppConfig.h"
 
 namespace {
 const char *kQualityKey = "audio/quality";
@@ -10,16 +11,14 @@ const char *kCensorPreferKey = "audio/censorPreferOriginal";
 } // namespace
 
 AudioQualityController::AudioQualityController(QObject *parent) : QObject(parent) {
-  QSettings settings;
   const QString stored =
-      settings.value(QString::fromLatin1(kQualityKey), "high").toString();
+      AppConfig::read<QString>(QString::fromLatin1(kQualityKey), QStringLiteral("high"));
   m_quality = normalize(stored);
 
-  m_censorBypass =
-      settings.value(QString::fromLatin1(kCensorBypassKey), false).toBool();
+  m_censorBypass = AppConfig::read<bool>(QString::fromLatin1(kCensorBypassKey), false);
 
   const QString preferJson =
-      settings.value(QString::fromLatin1(kCensorPreferKey)).toString();
+      AppConfig::read<QString>(QString::fromLatin1(kCensorPreferKey), QString());
   if (!preferJson.isEmpty()) {
     const QJsonDocument doc = QJsonDocument::fromJson(preferJson.toUtf8());
     if (doc.isObject()) {
@@ -41,8 +40,7 @@ void AudioQualityController::setQuality(const QString &quality) {
     return;
   }
   m_quality = normalized;
-  QSettings settings;
-  settings.setValue(QString::fromLatin1(kQualityKey), m_quality);
+  AppConfig::write(QString::fromLatin1(kQualityKey), m_quality);
   emit qualityChanged();
 }
 
@@ -62,8 +60,7 @@ void AudioQualityController::setCensorBypass(bool enabled) {
     return;
   }
   m_censorBypass = enabled;
-  QSettings settings;
-  settings.setValue(QString::fromLatin1(kCensorBypassKey), m_censorBypass);
+  AppConfig::write(QString::fromLatin1(kCensorBypassKey), m_censorBypass);
   emit censorPreferencesChanged();
 }
 
@@ -85,12 +82,11 @@ void AudioQualityController::setPrefersOriginal(const QString &trackId, bool ori
   } else {
     m_preferOriginal.remove(id);
   }
-  QSettings settings;
   QJsonObject obj;
   for (auto it = m_preferOriginal.cbegin(); it != m_preferOriginal.cend(); ++it) {
     obj.insert(it.key(), it.value());
   }
-  settings.setValue(QString::fromLatin1(kCensorPreferKey),
-                    QString::fromUtf8(QJsonDocument(obj).toJson(QJsonDocument::Compact)));
+  AppConfig::write(QString::fromLatin1(kCensorPreferKey),
+                   QString::fromUtf8(QJsonDocument(obj).toJson(QJsonDocument::Compact)));
   emit censorPreferencesChanged();
 }

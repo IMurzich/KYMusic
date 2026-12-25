@@ -1,7 +1,7 @@
 #include "PreloadController.h"
 #include "../Playback/Preloader.h"
 #include "../Player/TrackCache.h"
-#include <QSettings>
+#include "AppConfig.h"
 
 namespace {
 
@@ -25,10 +25,11 @@ PreloadController::PreloadController(TrackCache *cache, Playback::Preloader *pre
   Q_ASSERT(m_cache != nullptr);
   Q_ASSERT(m_preloader != nullptr);
 
-  QSettings settings;
-  m_enabled = settings.value(kEnabledKey, true).toBool();
-  m_aheadCount = qBound(0, settings.value(kAheadKey, 3).toInt(), kMaxAheadCount);
-  m_limitMb = qBound(kMinLimitMb, settings.value(kLimitKey, 500).toInt(), kMaxLimitMb);
+  m_enabled = AppConfig::read<bool>(QString::fromLatin1(kEnabledKey), true);
+  m_aheadCount = qBound(0, AppConfig::read<int>(QString::fromLatin1(kAheadKey), 3),
+                        kMaxAheadCount);
+  m_limitMb = qBound(kMinLimitMb, AppConfig::read<int>(QString::fromLatin1(kLimitKey), 500),
+                     kMaxLimitMb);
 
   m_preloader->setEnabled(m_enabled);
   m_preloader->setAheadCount(m_aheadCount);
@@ -70,8 +71,7 @@ void PreloadController::setEnabled(bool enabled) {
   m_enabled = enabled;
   m_preloader->setEnabled(enabled);
 
-  QSettings settings;
-  settings.setValue(kEnabledKey, enabled);
+  AppConfig::write(QString::fromLatin1(kEnabledKey), enabled);
 
   emit enabledChanged();
   emit cacheChanged();
@@ -85,8 +85,7 @@ void PreloadController::setAheadCount(int count) {
   m_aheadCount = bounded;
   m_preloader->setAheadCount(bounded);
 
-  QSettings settings;
-  settings.setValue(kAheadKey, bounded);
+  AppConfig::write(QString::fromLatin1(kAheadKey), bounded);
 
   emit aheadCountChanged();
   emit cacheChanged();
@@ -99,8 +98,7 @@ void PreloadController::setLimitMb(int megabytes) {
 
   m_limitMb = bounded;
 
-  QSettings settings;
-  settings.setValue(kLimitKey, bounded);
+  AppConfig::write(QString::fromLatin1(kLimitKey), bounded);
 
   applyLimit();
 

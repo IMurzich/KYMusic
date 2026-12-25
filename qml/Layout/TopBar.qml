@@ -209,6 +209,9 @@ Item {
                         onTriggered: {
                             if (typeof window !== "undefined") {
                                 window.showMenuBar = !window.showMenuBar
+                                if (window.uiSettings) {
+                                    window.uiSettings.showMenuBar = window.showMenuBar
+                                }
                             }
                         }
                     }

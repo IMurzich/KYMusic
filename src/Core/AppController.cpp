@@ -24,9 +24,12 @@
 #include "../Yandex/Personal/YandexPersonal.h"
 #include "../Ynison/YnisonClient.h"
 #include "../Ynison/YnisonReporter.h"
+#include "AppConfig.h"
 #include "AudiobookPodcastService.h"
 #include "KdeAudioOutputManager.h"
 #include "LocalMusicService.h"
+#include "MiniPlayerSettings.h"
+#include "UiSettings.h"
 #include "OfflineCacheService.h"
 #include "PlayerAccentService.h"
 #include "SleepTimerService.h"
@@ -35,7 +38,6 @@
 #include <QCoreApplication>
 #include <QFile>
 #include <QGuiApplication>
-#include <QSettings>
 
 #if !defined(Q_OS_ANDROID)
 #include <KAboutApplicationDialog>
@@ -95,30 +97,33 @@ AppController::AppController(YandexAuth *auth, AccountService *accountService, Q
   Q_ASSERT(m_auth != nullptr);
   Q_ASSERT(m_accountService != nullptr);
 
+  m_uiSettings = new UiSettings(this);
+  m_miniPlayerSettings = new MiniPlayerSettings(this);
+
   // Скрытие AI-треков: настройка хранится между запусками, а общий
   // фильтр моделей пересобирает все списки сразу.
-  QSettings settings;
-  m_hideAiTracks = settings.value(QStringLiteral("content/hideAiTracks"), false).toBool();
-  m_autoDislikeAiTracks =
-      settings.value(QStringLiteral("content/autoDislikeAi"), false).toBool();
-  m_skipAiTracks = settings.value(QStringLiteral("content/skipAi"), false).toBool();
+  m_hideAiTracks = AppConfig::read<bool>(QStringLiteral("content/hideAiTracks"), false);
+  m_autoDislikeAiTracks = AppConfig::read<bool>(QStringLiteral("content/autoDislikeAi"), false);
+  m_skipAiTracks = AppConfig::read<bool>(QStringLiteral("content/skipAi"), false);
 
-  // Громкость сохраняется между запусками: значение читается в том же
-  // QSettings, что и остальные настройки приложения.
-  const float savedVolume = settings.value(QStringLiteral("audio/volume"), 1.0).toFloat();
-  m_userVolume = qBound(0.0f, savedVolume, 1.0f);
+  // Громкость сохраняется между запусками в том же kymusicrc, что и
+  // остальные настройки приложения.
+  const double savedVolume = AppConfig::read<double>(QStringLiteral("audio/volume"), 1.0);
+  m_userVolume = qBound(0.0f, static_cast<float>(savedVolume), 1.0f);
   m_playerService->setVolume(m_userVolume);
 
   // Последнюю станцию/волну и сессию «Моей волны» восстановим после
   // получения accountUid: состояние привязано к аккаунту и до
   // авторизации не применяется.
-  m_saveStationEnabled = StationStateStore::isSaveEnabled(settings);
+  KConfigGroup stationsGroup = AppConfig::group(QStringLiteral("stations"));
+  KConfigGroup myWaveGroup = AppConfig::group(QStringLiteral("mywave"));
+  m_saveStationEnabled = StationStateStore::isSaveEnabled(stationsGroup);
   if (m_saveStationEnabled) {
-    m_pendingStationState = StationStateStore::load(settings);
-    m_pendingMyWaveSession = MyWaveSessionStore::load(settings);
+    m_pendingStationState = StationStateStore::load(stationsGroup);
+    m_pendingMyWaveSession = MyWaveSessionStore::load(myWaveGroup);
   } else {
-    StationStateStore::clear(settings);
-    MyWaveSessionStore::clear(settings);
+    StationStateStore::clear(stationsGroup);
+    MyWaveSessionStore::clear(myWaveGroup);
     m_pendingStationState = SavedStationState{};
     m_pendingMyWaveSession = SavedMyWaveSession{};
   }
@@ -225,9 +230,7 @@ AppController::~AppController() {
 
   // Уровень громкости сохраняется только при штатном закрытии
   // приложения и только пользовательский, без затухания таймера сна.
-  QSettings settings;
-  settings.setValue(QStringLiteral("audio/volume"), m_userVolume);
-  settings.sync();
+  AppConfig::write(QStringLiteral("audio/volume"), static_cast<double>(m_userVolume));
 }
 
 void AppController::connectAccount() {
@@ -905,9 +908,9 @@ void AppController::saveStationStateNow() {
 
   if (state.currentTrackId.isEmpty()) return;
 
-  QSettings settings;
-  StationStateStore::save(settings, state);
-  StationStateStore::savePlayback(settings, state.currentTrackId, state.positionMs);
+  KConfigGroup stationsGroup = AppConfig::group(QStringLiteral("stations"));
+  StationStateStore::save(stationsGroup, state);
+  StationStateStore::savePlayback(stationsGroup, state.currentTrackId, state.positionMs);
 }
 
 void AppController::saveStationPlaybackNow() {
@@ -916,16 +919,17 @@ void AppController::saveStationPlaybackNow() {
   const Track track = m_queueService->currentTrack();
   if (track.id.isEmpty()) return;
 
-  QSettings settings;
-  StationStateStore::savePlayback(settings, track.id, m_playbackController->playbackPositionMs());
+  KConfigGroup stationsGroup = AppConfig::group(QStringLiteral("stations"));
+  StationStateStore::savePlayback(stationsGroup, track.id,
+                                  m_playbackController->playbackPositionMs());
 }
 
 void AppController::clearStationState() {
   m_stationSaveTimer.stop();
   m_pendingStationState = SavedStationState{};
 
-  QSettings settings;
-  StationStateStore::clear(settings);
+  KConfigGroup stationsGroup = AppConfig::group(QStringLiteral("stations"));
+  StationStateStore::clear(stationsGroup);
 }
 
 void AppController::cancelPendingStationRestore() {
@@ -1008,10 +1012,10 @@ void AppController::saveMyWaveSessionNow() {
   state.valid = true;
   state.accountUid = m_accountUid;
 
-  QSettings settings;
-  MyWaveSessionStore::save(settings, state);
+  KConfigGroup myWaveGroup = AppConfig::group(QStringLiteral("mywave"));
+  MyWaveSessionStore::save(myWaveGroup, state);
   if (state.queueActive && !state.currentTrackId.isEmpty()) {
-    MyWaveSessionStore::savePlayback(settings, state.currentTrackId, state.positionMs);
+    MyWaveSessionStore::savePlayback(myWaveGroup, state.currentTrackId, state.positionMs);
   }
 }
 
@@ -1025,8 +1029,8 @@ void AppController::saveMyWavePlaybackNow() {
   const Track track = m_queueService->currentTrack();
   if (track.id.isEmpty()) return;
 
-  QSettings settings;
-  MyWaveSessionStore::savePlayback(settings, track.id,
+  KConfigGroup myWaveGroup = AppConfig::group(QStringLiteral("mywave"));
+  MyWaveSessionStore::savePlayback(myWaveGroup, track.id,
                                    m_playbackController->playbackPositionMs());
 }
 
@@ -1034,8 +1038,8 @@ void AppController::clearSavedMyWaveSession() {
   m_myWaveSaveTimer.stop();
   m_pendingMyWaveSession = SavedMyWaveSession{};
 
-  QSettings settings;
-  MyWaveSessionStore::clear(settings);
+  KConfigGroup myWaveGroup = AppConfig::group(QStringLiteral("mywave"));
+  MyWaveSessionStore::clear(myWaveGroup);
 }
 
 void AppController::cancelPendingMyWaveRestore() {
@@ -1174,8 +1178,7 @@ void AppController::setHideAiTracks(bool enabled) {
 
   m_hideAiTracks = enabled;
 
-  QSettings settings;
-  settings.setValue(QStringLiteral("content/hideAiTracks"), enabled);
+  AppConfig::write(QStringLiteral("content/hideAiTracks"), enabled);
 
   TrackListModelBase::refreshTrackFilters();
 
@@ -1191,8 +1194,7 @@ void AppController::setAutoDislikeAiTracks(bool enabled) {
 
   m_autoDislikeAiTracks = enabled;
 
-  QSettings settings;
-  settings.setValue(QStringLiteral("content/autoDislikeAi"), enabled);
+  AppConfig::write(QStringLiteral("content/autoDislikeAi"), enabled);
 
   emit autoDislikeAiTracksChanged();
 }
@@ -1207,8 +1209,7 @@ void AppController::setSkipAiTracks(bool enabled) {
   m_skipAiTracks = enabled;
   m_aiSkipStreak = 0;
 
-  QSettings settings;
-  settings.setValue(QStringLiteral("content/skipAi"), enabled);
+  AppConfig::write(QStringLiteral("content/skipAi"), enabled);
 
   emit skipAiTracksChanged();
 }
@@ -1483,6 +1484,14 @@ SleepTimerService *AppController::sleepTimerService() const {
 
 KdeAudioOutputManager *AppController::audioOutputManager() const {
   return m_audioOutputManager;
+}
+
+UiSettings *AppController::uiSettings() const {
+  return m_uiSettings;
+}
+
+MiniPlayerSettings *AppController::miniPlayerSettings() const {
+  return m_miniPlayerSettings;
 }
 
 qreal AppController::playbackRate() const {

@@ -6,9 +6,9 @@
 //
 // macOS: Keychain для сборок со стабильной подписью. Windows: DPAPI под
 // текущим пользователем. Linux: KWallet (если его служба уже запущена),
-// затем libsecret (Secret Service), иначе QSettings. Ad-hoc и неподписанные
-// сборки macOS, Android и системы без доступного хранилища используют
-// QSettings. Тесты принудительно работают через QSettings.
+// затем libsecret (Secret Service), иначе настройки KConfig (kymusicrc).
+// Ad-hoc и неподписанные сборки macOS, Android и системы без доступного
+// хранилища используют kymusicrc. Тесты принудительно работают через него.
 namespace SecretStore {
 
 bool keychainAvailable();

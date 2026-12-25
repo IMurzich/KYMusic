@@ -16,6 +16,7 @@ set(CMAKE_AUTOMOC ON)
 enable_testing()
 
 find_package(Qt6 6.6 REQUIRED COMPONENTS Core Network Test)
+find_package(KF6Config REQUIRED)
 
 add_library(kymusic_secret_backend INTERFACE)
 
@@ -28,6 +29,7 @@ endif()
 add_executable(
         tst_secret_store
         ../tst_secret_store.cpp
+        ../../src/Core/AppConfig.cpp
         ../../src/Security/SecretStore.cpp
 )
 
@@ -36,6 +38,7 @@ target_link_libraries(
         PRIVATE
         Qt6::Core
         Qt6::Test
+        KF6::ConfigCore
         kymusic_secret_backend
 )
 
@@ -47,6 +50,7 @@ add_test(
 add_executable(
         tst_token_storage
         ../tst_token_storage.cpp
+        ../../src/Core/AppConfig.cpp
         ../../src/Yandex/Auth/YandexTokenStorage.cpp
         ../../src/Security/SecretStore.cpp
 )
@@ -56,6 +60,7 @@ target_link_libraries(
         PRIVATE
         Qt6::Core
         Qt6::Test
+        KF6::ConfigCore
         kymusic_secret_backend
 )
 

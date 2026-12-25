@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
-import QtCore as QC
 import org.kde.kirigami as Kirigami
 import YaMusic 1.0
 
@@ -16,25 +15,20 @@ QQC2.Page {
     property string activeStationTag: ""
     property string activeStationTitle: ""
 
-    QC.Settings {
-        id: localUiSettings
-        category: "ui"
-        property bool showSearch: true
-        property bool showWave: true
-        property bool showReleases: true
-        property bool showGenres: true
-        property bool showStations: true
-        property bool showPodcasts: true
-        property bool showPlaylists: true
-        property bool showSport: true
-        property bool showLiked: true
-        property bool showStats: true
-        property bool sidebarCompact: false
-    }
+    readonly property var uiSettings:
+        (typeof window !== "undefined" && window.uiSettings) ? window.uiSettings : null
+    readonly property bool showSearchSetting: uiSettings ? uiSettings.showSearch : true
+    readonly property bool showWaveSetting: uiSettings ? uiSettings.showWave : true
+    readonly property bool showReleasesSetting: uiSettings ? uiSettings.showReleases : true
+    readonly property bool showGenresSetting: uiSettings ? uiSettings.showGenres : true
+    readonly property bool showStationsSetting: uiSettings ? uiSettings.showStations : true
+    readonly property bool showPodcastsSetting: uiSettings ? uiSettings.showPodcasts : true
+    readonly property bool showPlaylistsSetting: uiSettings ? uiSettings.showPlaylists : true
+    readonly property bool showSportSetting: uiSettings ? uiSettings.showSport : true
+    readonly property bool showLikedSetting: uiSettings ? uiSettings.showLiked : true
+    readonly property bool showStatsSetting: uiSettings ? uiSettings.showStats : true
 
-    readonly property var uiSettings: (typeof window !== "undefined" && window.uiSettings) ? window.uiSettings : localUiSettings
-
-    readonly property bool compactMode: uiSettings.sidebarCompact
+    readonly property bool compactMode: uiSettings ? uiSettings.sidebarCompact : false
     property int sidebarWidth: compactMode ? 56 : 220
 
     signal sectionSelected(string section)
@@ -66,15 +60,15 @@ QQC2.Page {
                 stationLink: hasStation
             })
         }
-        if (uiSettings.showSearch) items.push({ title: qsTr("Поиск"), section: "search", iconName: "edit-find" })
-        if (uiSettings.showWave) items.push({ title: qsTr("Моя волна"), section: "wave", iconName: "network-wireless" })
+        if (showSearchSetting) items.push({ title: qsTr("Поиск"), section: "search", iconName: "edit-find" })
+        if (showWaveSetting) items.push({ title: qsTr("Моя волна"), section: "wave", iconName: "network-wireless" })
         items.push({ title: qsTr("Медиатека"), section: "library", iconName: "folder-music-symbolic" })
-        if (uiSettings.showPlaylists) items.push({ title: qsTr("Плейлисты"), section: "playlists", iconName: "view-media-playlist" })
-        if (uiSettings.showReleases) items.push({ title: qsTr("Новые релизы"), section: "releases", iconName: "view-media-recent" })
-        if (uiSettings.showGenres) items.push({ title: qsTr("Жанры"), section: "genres", iconName: "view-media-genre" })
-        if (uiSettings.showStations) items.push({ title: qsTr("Станции"), section: "stations", iconName: "radio" })
-        if (uiSettings.showPodcasts) items.push({ title: qsTr("Подкасты"), section: "podcasts", iconName: "podcast-amarok" })
-        if (uiSettings.showSport) items.push({ title: qsTr("Спорт"), section: "sport", iconName: "chronometer" })
+        if (showPlaylistsSetting) items.push({ title: qsTr("Плейлисты"), section: "playlists", iconName: "view-media-playlist" })
+        if (showReleasesSetting) items.push({ title: qsTr("Новые релизы"), section: "releases", iconName: "view-media-recent" })
+        if (showGenresSetting) items.push({ title: qsTr("Жанры"), section: "genres", iconName: "view-media-genre" })
+        if (showStationsSetting) items.push({ title: qsTr("Станции"), section: "stations", iconName: "radio" })
+        if (showPodcastsSetting) items.push({ title: qsTr("Подкасты"), section: "podcasts", iconName: "podcast-amarok" })
+        if (showSportSetting) items.push({ title: qsTr("Спорт"), section: "sport", iconName: "chronometer" })
         return items
     }
 
@@ -86,16 +80,16 @@ QQC2.Page {
         root.activeStationType
         root.activeStationTag
         root.activeStationTitle
-        uiSettings.showSearch
-        uiSettings.showWave
-        uiSettings.showReleases
-        uiSettings.showGenres
-        uiSettings.showStations
-        uiSettings.showPodcasts
-        uiSettings.showPlaylists
-        uiSettings.showSport
-        uiSettings.showLiked
-        uiSettings.showStats
+        showSearchSetting
+        showWaveSetting
+        showReleasesSetting
+        showGenresSetting
+        showStationsSetting
+        showPodcastsSetting
+        showPlaylistsSetting
+        showSportSetting
+        showLikedSetting
+        showStatsSetting
         return root.buildModel()
     }
 

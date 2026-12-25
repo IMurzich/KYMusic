@@ -4,7 +4,7 @@
 
 #include <QJsonObject>
 #include <QList>
-#include <QSettings>
+#include <KConfigGroup>
 #include <QString>
 
 // Сохранённое состояние активной станции или волны по треку.
@@ -29,23 +29,23 @@ struct SavedStationState {
   qint64 positionMs = 0;
 };
 
-// Хранилище последней станции в QSettings. Формат версионирован, при
-// чтении проверяются обязательные поля; повреждённые данные считаются
-// отсутствующими.
+// Хранилище последней станции в KConfig (группа stations). Формат
+// версионирован, при чтении проверяются обязательные поля; повреждённые
+// данные считаются отсутствующими.
 class StationStateStore {
 public:
-  static SavedStationState load(QSettings &settings);
-  static void save(QSettings &settings, const SavedStationState &state);
-  static void savePlayback(QSettings &settings, const QString &trackId, qint64 positionMs);
-  static void clear(QSettings &settings);
+  static SavedStationState load(const KConfigGroup &group);
+  static void save(KConfigGroup &group, const SavedStationState &state);
+  static void savePlayback(KConfigGroup &group, const QString &trackId, qint64 positionMs);
+  static void clear(KConfigGroup &group);
 
   static QJsonObject toJson(const SavedStationState &state);
   static SavedStationState fromJson(const QJsonObject &object);
 
   // Флаг общий для сохранения станции и сессии «Моей волны»:
   // по умолчанию включён.
-  static bool isSaveEnabled(QSettings &settings);
-  static void setSaveEnabled(QSettings &settings, bool enabled);
+  static bool isSaveEnabled(const KConfigGroup &group);
+  static void setSaveEnabled(KConfigGroup &group, bool enabled);
 
 private:
   static constexpr int kVersion = 1;

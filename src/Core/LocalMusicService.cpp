@@ -10,7 +10,6 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QMetaObject>
-#include <QSettings>
 #include <QStandardPaths>
 #include <QThread>
 #include <QUrl>
@@ -18,6 +17,7 @@
 #include <taglib/audioproperties.h>
 #include <taglib/fileref.h>
 #include <taglib/tag.h>
+#include "AppConfig.h"
 
 LocalMusicService::LocalMusicService(PlaybackController *playbackController, QObject *parent)
     : QObject(parent), m_playbackController(playbackController) {
@@ -94,10 +94,8 @@ void LocalMusicService::playLocalTrackById(const QString &trackId) {
 }
 
 void LocalMusicService::loadSettings() {
-  QSettings settings;
-  settings.beginGroup(QStringLiteral("LocalMusic"));
-  m_musicDirectories = settings.value(QStringLiteral("directories")).toStringList();
-  settings.endGroup();
+  KConfigGroup localMusic = AppConfig::group(QStringLiteral("LocalMusic"));
+  m_musicDirectories = localMusic.readEntry(QStringLiteral("directories"), QStringList());
 
   if (m_musicDirectories.isEmpty()) {
     const QStringList standard = QStandardPaths::standardLocations(QStandardPaths::MusicLocation);
@@ -113,10 +111,9 @@ void LocalMusicService::loadSettings() {
 }
 
 void LocalMusicService::saveSettings() {
-  QSettings settings;
-  settings.beginGroup(QStringLiteral("LocalMusic"));
-  settings.setValue(QStringLiteral("directories"), m_musicDirectories);
-  settings.endGroup();
+  KConfigGroup localMusic = AppConfig::group(QStringLiteral("LocalMusic"));
+  localMusic.writeEntry(QStringLiteral("directories"), m_musicDirectories);
+  localMusic.sync();
 }
 
 void LocalMusicService::startScan() {

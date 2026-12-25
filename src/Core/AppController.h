@@ -21,12 +21,14 @@
 #include "MyWaveSessionStore.h"
 #include "PersonalController.h"
 #include "PlaybackSettingsController.h"
+#include "MiniPlayerSettings.h"
 #include "PreloadController.h"
 #include "SearchController.h"
 #include "StationStateStore.h"
 #include "StationsController.h"
 #include "StatsController.h"
 #include "ThemeController.h"
+#include "UiSettings.h"
 #include "UpdateController.h"
 #include "AudiobookPodcastService.h"
 #include "KdeAudioOutputManager.h"
@@ -114,6 +116,8 @@ class AppController : public QObject {
   Q_PROPERTY(LocalMusicService *localMusicService READ localMusicService CONSTANT)
   Q_PROPERTY(SleepTimerService *sleepTimerService READ sleepTimerService CONSTANT)
   Q_PROPERTY(KdeAudioOutputManager *audioOutputManager READ audioOutputManager CONSTANT)
+  Q_PROPERTY(UiSettings *uiSettings READ uiSettings CONSTANT)
+  Q_PROPERTY(MiniPlayerSettings *miniPlayerSettings READ miniPlayerSettings CONSTANT)
   Q_PROPERTY(qreal playbackRate READ playbackRate WRITE setPlaybackRate NOTIFY playbackRateChanged)
 
   Q_PROPERTY(QString currentPlaylistTitle READ currentPlaylistTitle NOTIFY currentPlaylistChanged)
@@ -342,6 +346,8 @@ public:
   LocalMusicService *localMusicService() const;
   SleepTimerService *sleepTimerService() const;
   KdeAudioOutputManager *audioOutputManager() const;
+  UiSettings *uiSettings() const;
+  MiniPlayerSettings *miniPlayerSettings() const;
 
   qreal playbackRate() const;
   Q_INVOKABLE void setPlaybackRate(qreal rate);
@@ -559,6 +565,8 @@ private:
   LocalMusicService *m_localMusicService = nullptr;
   SleepTimerService *m_sleepTimerService = nullptr;
   KdeAudioOutputManager *m_audioOutputManager = nullptr;
+  UiSettings *m_uiSettings = nullptr;
+  MiniPlayerSettings *m_miniPlayerSettings = nullptr;
 
   YnisonClient *m_ynisonClient = nullptr;
   YnisonReporter *m_ynisonReporter = nullptr;

@@ -1,10 +1,10 @@
 #include "../src/Security/SecretStore.h"
+#include "../src/Core/AppConfig.h"
 
-#include <QSettings>
 #include <QTemporaryDir>
 #include <QtTest>
 
-// Запасной путь SecretStore (QSettings): именно он работает на неподписанных
+// Запасной путь SecretStore (KConfig): именно он работает на неподписанных
 // сборках macOS, на Android и на Linux без доступного хранилища, поэтому
 // проверяется отдельно.
 class SecretStoreTest : public QObject {
@@ -26,9 +26,8 @@ private:
 void SecretStoreTest::initTestCase() {
   QCoreApplication::setOrganizationName(QStringLiteral("KYMusicSecretTest"));
   QCoreApplication::setApplicationName(QStringLiteral("SecretStoreTest"));
-  QSettings::setDefaultFormat(QSettings::IniFormat);
   QVERIFY(m_dir.isValid());
-  QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, m_dir.path());
+  AppConfig::setTestConfigPath(m_dir.filePath(QStringLiteral("kymusicrc")));
   SecretStore::setTestMode(true);
 }
 
@@ -64,31 +63,18 @@ void SecretStoreTest::dpapiRoundTrip() {
   QVERIFY(SecretStore::write(account, QStringLiteral("dpapi-secret")));
   QCOMPARE(SecretStore::read(account), QStringLiteral("dpapi-secret"));
 
-  {
-    QSettings settings;
-    QVERIFY(!settings.contains(plainKey));
-    QVERIFY(settings.contains(cipherKey));
-  }
+  QVERIFY(!AppConfig::hasKey(plainKey));
+  QVERIFY(AppConfig::hasKey(cipherKey));
 
   // Открытая копия переносится в DPAPI, а не считается токеном сама по себе.
-  {
-    QSettings settings;
-    settings.setValue(plainKey, QStringLiteral("plain-fallback"));
-    settings.sync();
-  }
+  AppConfig::write(plainKey, QStringLiteral("plain-fallback"));
   QCOMPARE(SecretStore::read(account), QStringLiteral("dpapi-secret"));
-  {
-    QSettings settings;
-    QVERIFY(!settings.contains(plainKey));
-  }
+  QVERIFY(!AppConfig::hasKey(plainKey));
 
   QVERIFY(SecretStore::remove(account));
   QVERIFY(SecretStore::read(account).isEmpty());
-  {
-    QSettings settings;
-    QVERIFY(!settings.contains(cipherKey));
-    QVERIFY(!settings.contains(plainKey));
-  }
+  QVERIFY(!AppConfig::hasKey(cipherKey));
+  QVERIFY(!AppConfig::hasKey(plainKey));
 
   SecretStore::setTestMode(true);
 }

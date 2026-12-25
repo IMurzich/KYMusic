@@ -6,8 +6,9 @@
 
 #include "SecretStore.h"
 
+#include "../Core/AppConfig.h"
+
 #include <QDebug>
-#include <QSettings>
 
 #include <atomic>
 
@@ -51,27 +52,26 @@ QString settingsKey(const QString &account) {
 }
 
 QString settingsRead(const QString &account) {
-  QSettings settings;
-  const QVariant value = settings.value(settingsKey(account));
-
-  // В открытом запасном ключе ожидается только строка: бинарное значение
-  // (например, шифротекст DPAPI) за токен принимать нельзя.
-  if (value.metaType().id() != QMetaType::QString) return {};
-  return value.toString();
+  QString entry;
+  KConfigGroup group = AppConfig::groupForKey(settingsKey(account), &entry);
+  if (!group.hasKey(entry)) return {};
+  return group.readEntry(entry, QString());
 }
 
 bool settingsWrite(const QString &account, const QString &secret) {
-  QSettings settings;
-  settings.setValue(settingsKey(account), secret);
-  settings.sync();
-  return settings.status() == QSettings::NoError;
+  QString entry;
+  KConfigGroup group = AppConfig::groupForKey(settingsKey(account), &entry);
+  group.writeEntry(entry, secret);
+  return group.sync();
 }
 
 bool settingsRemove(const QString &account) {
-  QSettings settings;
-  settings.remove(settingsKey(account));
-  settings.sync();
-  return settings.status() == QSettings::NoError;
+  QString entry;
+  KConfigGroup group = AppConfig::groupForKey(settingsKey(account), &entry);
+  if (group.hasKey(entry)) {
+    group.deleteEntry(entry);
+  }
+  return group.sync();
 }
 
 #if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID) && \
@@ -90,8 +90,8 @@ bool sessionServiceRegistered(const char *name) {
 
 #if defined(Q_OS_WIN)
 // DPAPI шифрует данные ключом текущего пользователя: расшифровать их
-// может только он же на этой машине. Шифротекст (QByteArray) QSettings
-// хранит в реестре как REG_BINARY, в INI — как @ByteArray(...).
+// может только он же на этой машине. В KConfig шифротекст (QByteArray)
+// сохраняется в виде экранированных байтов.
 QByteArray dpapiProtect(const QByteArray &plain) {
   DATA_BLOB input{static_cast<DWORD>(plain.size()),
                   reinterpret_cast<BYTE *>(const_cast<char *>(plain.constData()))};
@@ -132,12 +132,12 @@ QString dpapiStorageKey(const QString &account) {
 }
 
 QString dpapiRead(const QString &account) {
-  QSettings settings;
-  const QVariant value = settings.value(dpapiStorageKey(account));
+  QString entry;
+  KConfigGroup group = AppConfig::groupForKey(dpapiStorageKey(account), &entry);
+  if (!group.hasKey(entry)) return {};
 
-  if (value.metaType().id() != QMetaType::QByteArray) return {};
-
-  return QString::fromUtf8(dpapiUnprotect(value.toByteArray()));
+  const QByteArray cipher = group.readEntry(entry, QByteArray());
+  return QString::fromUtf8(dpapiUnprotect(cipher));
 }
 
 bool dpapiWrite(const QString &account, const QString &secret) {
@@ -145,17 +145,19 @@ bool dpapiWrite(const QString &account, const QString &secret) {
 
   if (cipher.isEmpty()) return false;
 
-  QSettings settings;
-  settings.setValue(dpapiStorageKey(account), cipher);
-  settings.sync();
-  return settings.status() == QSettings::NoError;
+  QString entry;
+  KConfigGroup group = AppConfig::groupForKey(dpapiStorageKey(account), &entry);
+  group.writeEntry(entry, cipher);
+  return group.sync();
 }
 
 bool dpapiRemove(const QString &account) {
-  QSettings settings;
-  settings.remove(dpapiStorageKey(account));
-  settings.sync();
-  return settings.status() == QSettings::NoError;
+  QString entry;
+  KConfigGroup group = AppConfig::groupForKey(dpapiStorageKey(account), &entry);
+  if (group.hasKey(entry)) {
+    group.deleteEntry(entry);
+  }
+  return group.sync();
 }
 #endif
 
@@ -542,7 +544,7 @@ bool systemStoreWrite(const QString &account, const QString &secret) {
   return dpapiWrite(account, secret);
 #elif defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
   // Если KWallet не открылся (отменён запрос пароля, ошибка записи),
-  // пробуем Secret Service, а не сразу открытый QSettings.
+  // пробуем Secret Service, а не сразу открытый запасной ключ.
 #if defined(HAVE_KF6_WALLET)
   if (walletAvailable() && walletWrite(account, secret)) return true;
 #endif

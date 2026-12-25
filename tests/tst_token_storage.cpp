@@ -1,5 +1,6 @@
 #include "../src/Security/SecretStore.h"
 #include "../src/Yandex/Auth/YandexTokenStorage.h"
+#include "../src/Core/AppConfig.h"
 
 #include <QCoreApplication>
 #include <QSettings>
@@ -36,9 +37,9 @@ private slots:
 };
 
 void TokenStorageTest::init() {
-  QSettings current;
-  current.clear();
-  current.sync();
+  AppConfig::remove(QString::fromLatin1(kTokenKey));
+  AppConfig::remove(QString::fromLatin1(kLegacyKey));
+  AppConfig::remove(QStringLiteral("secrets/") + QString::fromLatin1(kTokenKey));
 
   QSettings legacy = legacySettings();
   legacy.clear();
@@ -51,9 +52,8 @@ void TokenStorageTest::saveAndLoad() {
   QCOMPARE(SecretStore::read(QString::fromLatin1(kTokenKey)), QStringLiteral("saved-token"));
 
   // Открытой копии быть не должно, если секрет сохранился в хранилище.
-  QSettings current;
-  QVERIFY(!current.contains(QString::fromLatin1(kTokenKey)));
-  QVERIFY(!current.contains(QString::fromLatin1(kLegacyKey)));
+  QVERIFY(!AppConfig::hasKey(QString::fromLatin1(kTokenKey)));
+  QVERIFY(!AppConfig::hasKey(QString::fromLatin1(kLegacyKey)));
 }
 
 void TokenStorageTest::saveEmptyRejected() {
@@ -65,18 +65,13 @@ void TokenStorageTest::saveEmptyRejected() {
 }
 
 void TokenStorageTest::migratesCurrentSettings() {
-  {
-    QSettings current;
-    current.setValue(QString::fromLatin1(kTokenKey), QStringLiteral("current-token"));
-    current.sync();
-  }
+  AppConfig::write(QString::fromLatin1(kTokenKey), QStringLiteral("current-token"));
 
   QCOMPARE(YandexTokenStorage::load(), QStringLiteral("current-token"));
   QCOMPARE(SecretStore::read(QString::fromLatin1(kTokenKey)), QStringLiteral("current-token"));
 
-  QSettings current;
-  QVERIFY(!current.contains(QString::fromLatin1(kTokenKey)));
-  QVERIFY(!current.contains(QString::fromLatin1(kLegacyKey)));
+  QVERIFY(!AppConfig::hasKey(QString::fromLatin1(kTokenKey)));
+  QVERIFY(!AppConfig::hasKey(QString::fromLatin1(kLegacyKey)));
 }
 
 void TokenStorageTest::migratesLegacySettings() {
@@ -98,11 +93,7 @@ void TokenStorageTest::migratesLegacySettings() {
 
 void TokenStorageTest::storageTakesPriorityOverSettings() {
   QVERIFY(YandexTokenStorage::saveToken(QStringLiteral("stored-token")));
-  {
-    QSettings current;
-    current.setValue(QString::fromLatin1(kTokenKey), QStringLiteral("old-current"));
-    current.sync();
-  }
+  AppConfig::write(QString::fromLatin1(kTokenKey), QStringLiteral("old-current"));
   {
     QSettings legacy = legacySettings();
     legacy.setValue(QString::fromLatin1(kLegacyKey), QStringLiteral("old-legacy"));
@@ -111,8 +102,7 @@ void TokenStorageTest::storageTakesPriorityOverSettings() {
 
   QCOMPARE(YandexTokenStorage::load(), QStringLiteral("stored-token"));
 
-  QSettings current;
-  QVERIFY(!current.contains(QString::fromLatin1(kTokenKey)));
+  QVERIFY(!AppConfig::hasKey(QString::fromLatin1(kTokenKey)));
 
   QSettings legacy = legacySettings();
   QCOMPARE(legacy.value(QString::fromLatin1(kLegacyKey)).toString(),
@@ -121,12 +111,8 @@ void TokenStorageTest::storageTakesPriorityOverSettings() {
 
 void TokenStorageTest::clearRemovesAllCopies() {
   QVERIFY(YandexTokenStorage::saveToken(QStringLiteral("saved-token")));
-  {
-    QSettings current;
-    current.setValue(QString::fromLatin1(kTokenKey), QStringLiteral("current-token"));
-    current.setValue(QString::fromLatin1(kLegacyKey), QStringLiteral("current-legacy"));
-    current.sync();
-  }
+  AppConfig::write(QString::fromLatin1(kTokenKey), QStringLiteral("current-token"));
+  AppConfig::write(QString::fromLatin1(kLegacyKey), QStringLiteral("current-legacy"));
   {
     QSettings legacy = legacySettings();
     legacy.setValue(QString::fromLatin1(kTokenKey), QStringLiteral("legacy-token"));
@@ -137,10 +123,9 @@ void TokenStorageTest::clearRemovesAllCopies() {
   QVERIFY(YandexTokenStorage::clearToken());
   QVERIFY(SecretStore::read(QString::fromLatin1(kTokenKey)).isEmpty());
 
-  QSettings current;
-  QVERIFY(!current.contains(QString::fromLatin1(kTokenKey)));
-  QVERIFY(!current.contains(QString::fromLatin1(kLegacyKey)));
-  QVERIFY(!current.contains(QStringLiteral("secrets/") + QString::fromLatin1(kTokenKey)));
+  QVERIFY(!AppConfig::hasKey(QString::fromLatin1(kTokenKey)));
+  QVERIFY(!AppConfig::hasKey(QString::fromLatin1(kLegacyKey)));
+  QVERIFY(!AppConfig::hasKey(QStringLiteral("secrets/") + QString::fromLatin1(kTokenKey)));
 
   QSettings legacy = legacySettings();
   QVERIFY(!legacy.contains(QString::fromLatin1(kTokenKey)));
@@ -157,6 +142,7 @@ int main(int argc, char **argv) {
   QCoreApplication app(argc, argv);
   QCoreApplication::setOrganizationName(QStringLiteral("KYMusicTokenTests"));
   QCoreApplication::setApplicationName(QStringLiteral("KYMusicTokenTestsCurrent"));
+  AppConfig::setTestConfigPath(config.filePath(QStringLiteral("kymusicrc")));
   QSettings::setDefaultFormat(QSettings::IniFormat);
   QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, config.path());
 

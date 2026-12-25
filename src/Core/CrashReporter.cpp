@@ -8,9 +8,9 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QGuiApplication>
-#include <QSettings>
 #include <QUrl>
 #include <QUrlQuery>
+#include "AppConfig.h"
 
 namespace {
 
@@ -213,9 +213,8 @@ void CrashReporter::setStatus(const QString &status) {
 }
 
 QStringList CrashReporter::unseenReports() const {
-  QSettings settings;
-
-  const QStringList seen = settings.value(kSeenReportsKey).toStringList();
+  const QStringList seen =
+      AppConfig::read<QStringList>(QString::fromLatin1(kSeenReportsKey), QStringList());
   QStringList unseen;
 
   for (const QString &path : m_reports) {
@@ -227,9 +226,8 @@ QStringList CrashReporter::unseenReports() const {
 }
 
 void CrashReporter::markSeen() {
-  QSettings settings;
-
-  QStringList seen = settings.value(kSeenReportsKey).toStringList();
+  QStringList seen =
+      AppConfig::read<QStringList>(QString::fromLatin1(kSeenReportsKey), QStringList());
 
   for (const QString &path : std::as_const(m_reports)) {
     const QString name = QFileInfo(path).fileName();
@@ -238,7 +236,7 @@ void CrashReporter::markSeen() {
       seen.append(name);
   }
 
-  settings.setValue(kSeenReportsKey, seen);
+  AppConfig::write(QString::fromLatin1(kSeenReportsKey), seen);
 }
 
 QString CrashReporter::issueTitle() const {

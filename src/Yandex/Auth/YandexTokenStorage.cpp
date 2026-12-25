@@ -1,6 +1,7 @@
 #include "YandexTokenStorage.h"
 
 #include "../../Security/SecretStore.h"
+#include "../../Core/AppConfig.h"
 
 #include <QDebug>
 #include <QSettings>
@@ -18,15 +19,9 @@ QString secretAccount() {
   return QString::fromLatin1(TokenKey);
 }
 
-// Текущие настройки приложения: на рабочей машине это домен из main()
-// (KDE/kymusic), в тестах — домен, заданный тестовым приложением.
-QSettings currentSettings() {
-  return QSettings();
-}
-
 // Прежнее хранилище KYMusic — явный домен my.appyamusic/appYaMusic.
 // В тестовом режиме подменяется отдельным доменом, чтобы не задеть
-// настоящие настройки.
+// настоящие настройки. Хранилище читается только для миграции.
 QSettings legacySettings() {
   if (g_testMode) {
     return QSettings(QString::fromLatin1(OrganizationName),
@@ -36,7 +31,21 @@ QSettings legacySettings() {
                    QString::fromLatin1(ApplicationName));
 }
 
-QString readSettingsToken(QSettings &settings) {
+QString readCurrentSettingsToken() {
+  QString token = AppConfig::read<QString>(QString::fromLatin1(TokenKey), QString()).trimmed();
+  if (token.isEmpty()) {
+    token = AppConfig::read<QString>(QString::fromLatin1(LegacyKey), QString()).trimmed();
+  }
+  return token;
+}
+
+bool clearCurrentSettingsToken() {
+  bool ok = AppConfig::remove(QString::fromLatin1(TokenKey));
+  ok = AppConfig::remove(QString::fromLatin1(LegacyKey)) && ok;
+  return ok;
+}
+
+QString readLegacySettingsToken(QSettings &settings) {
   QString token = settings.value(QString::fromLatin1(TokenKey)).toString().trimmed();
   if (token.isEmpty()) {
     token = settings.value(QString::fromLatin1(LegacyKey)).toString().trimmed();
@@ -44,7 +53,7 @@ QString readSettingsToken(QSettings &settings) {
   return token;
 }
 
-bool clearSettingsToken(QSettings &settings) {
+bool clearLegacySettingsToken(QSettings &settings) {
   settings.remove(QString::fromLatin1(TokenKey));
   settings.remove(QString::fromLatin1(LegacyKey));
   settings.sync();
@@ -55,12 +64,11 @@ bool clearSettingsToken(QSettings &settings) {
 // Домен my.appyamusic/appYaMusic принадлежит upstream YaMusic: его
 // читаем лишь как источник миграции и не удаляем при обычном запуске.
 bool clearCurrentCopies() {
-  QSettings current = currentSettings();
-  return clearSettingsToken(current);
+  return clearCurrentSettingsToken();
 }
 
 // Сохраняет токен в защищённое хранилище (или в запасной secrets/…
-// в настройках, если системного хранилища нет) и только после успешной
+// в kymusicrc, если системного хранилища нет) и только после успешной
 // записи и проверки чтением убирает старые открытые копии KYMusic.
 bool persistToken(const QString &token) {
   const QString trimmed = token.trimmed();
@@ -91,8 +99,7 @@ QString YandexTokenStorage::load() {
 
   // Миграция из текущих настроек приложения: раньше токен лежал там
   // открытым текстом. Удаляем старую копию только после успешной записи.
-  QSettings current = currentSettings();
-  token = readSettingsToken(current);
+  token = readCurrentSettingsToken();
   if (!token.isEmpty()) {
     if (!persistToken(token)) {
       qWarning() << "YandexTokenStorage: не удалось перенести токен из настроек";
@@ -102,7 +109,7 @@ QString YandexTokenStorage::load() {
 
   // Миграция из прежнего явного домена my.appyamusic/appYaMusic.
   QSettings legacy = legacySettings();
-  token = readSettingsToken(legacy);
+  token = readLegacySettingsToken(legacy);
   if (token.isEmpty()) return {};
 
   if (!persistToken(token)) {
@@ -124,12 +131,11 @@ bool YandexTokenStorage::clearToken() {
     qWarning() << "YandexTokenStorage: возможно, не удалось удалить токен из системного хранилища";
   }
 
-  QSettings current = currentSettings();
-  QSettings legacy = legacySettings();
-
   // Подчищаем копии прежних версий, иначе миграция вернула бы токен.
-  ok = clearSettingsToken(current) && ok;
-  ok = clearSettingsToken(legacy) && ok;
+  ok = clearCurrentSettingsToken() && ok;
+
+  QSettings legacy = legacySettings();
+  ok = clearLegacySettingsToken(legacy) && ok;
 
   return ok;
 }

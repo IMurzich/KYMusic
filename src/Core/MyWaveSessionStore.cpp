@@ -10,8 +10,8 @@
 
 namespace {
 
-constexpr auto kSessionKey = "mywave/last";
-constexpr auto kPlaybackKey = "mywave/lastPlayback";
+constexpr auto kSessionKey = "last";
+constexpr auto kPlaybackKey = "lastPlayback";
 
 bool isValidState(const SavedMyWaveSession &state) {
   if (state.accountUid.trimmed().isEmpty()) return false;
@@ -166,8 +166,8 @@ SavedMyWaveSession MyWaveSessionStore::fromJson(const QJsonObject &object) {
   return state;
 }
 
-SavedMyWaveSession MyWaveSessionStore::load(QSettings &settings) {
-  const QString raw = settings.value(QString::fromLatin1(kSessionKey)).toString();
+SavedMyWaveSession MyWaveSessionStore::load(const KConfigGroup &settings) {
+  const QString raw = settings.readEntry(QString::fromLatin1(kSessionKey), QString());
   if (raw.isEmpty()) return {};
 
   QJsonParseError parseError;
@@ -177,7 +177,8 @@ SavedMyWaveSession MyWaveSessionStore::load(QSettings &settings) {
   SavedMyWaveSession state = fromJson(document.object());
   if (!state.valid || !state.queueActive) return state;
 
-  const QString playbackRaw = settings.value(QString::fromLatin1(kPlaybackKey)).toString();
+  const QString playbackRaw =
+      settings.readEntry(QString::fromLatin1(kPlaybackKey), QString());
   if (!playbackRaw.isEmpty()) {
     QJsonParseError playbackError;
     const QJsonDocument playbackDocument =
@@ -205,7 +206,7 @@ SavedMyWaveSession MyWaveSessionStore::load(QSettings &settings) {
   return state;
 }
 
-void MyWaveSessionStore::save(QSettings &settings, const SavedMyWaveSession &state) {
+void MyWaveSessionStore::save(KConfigGroup &settings, const SavedMyWaveSession &state) {
   if (!isValidState(state)) return;
 
   const QString json =
@@ -213,15 +214,15 @@ void MyWaveSessionStore::save(QSettings &settings, const SavedMyWaveSession &sta
   const QString key = QString::fromLatin1(kSessionKey);
   bool changed = false;
 
-  if (settings.value(key).toString() != json) {
-    settings.setValue(key, json);
+  if (settings.readEntry(key, QString()) != json) {
+    settings.writeEntry(key, json);
     changed = true;
   }
 
   // Если волна уже не активна, позиция старой очереди больше не нужна.
   const QString playbackKey = QString::fromLatin1(kPlaybackKey);
-  if (!state.queueActive && settings.value(playbackKey).isValid()) {
-    settings.remove(playbackKey);
+  if (!state.queueActive && settings.hasKey(playbackKey)) {
+    settings.deleteEntry(playbackKey);
     changed = true;
   }
 
@@ -230,7 +231,7 @@ void MyWaveSessionStore::save(QSettings &settings, const SavedMyWaveSession &sta
   }
 }
 
-void MyWaveSessionStore::savePlayback(QSettings &settings, const QString &trackId,
+void MyWaveSessionStore::savePlayback(KConfigGroup &settings, const QString &trackId,
                                       qint64 positionMs) {
   if (trackId.trimmed().isEmpty()) return;
 
@@ -242,19 +243,19 @@ void MyWaveSessionStore::savePlayback(QSettings &settings, const QString &trackI
       QString::fromUtf8(QJsonDocument(object).toJson(QJsonDocument::Compact));
   const QString key = QString::fromLatin1(kPlaybackKey);
 
-  if (settings.value(key).toString() != json) {
-    settings.setValue(key, json);
+  if (settings.readEntry(key, QString()) != json) {
+    settings.writeEntry(key, json);
     settings.sync();
   }
 }
 
-void MyWaveSessionStore::clear(QSettings &settings) {
+void MyWaveSessionStore::clear(KConfigGroup &settings) {
   const QString sessionKey = QString::fromLatin1(kSessionKey);
   const QString playbackKey = QString::fromLatin1(kPlaybackKey);
 
-  if (!settings.value(sessionKey).isValid() && !settings.value(playbackKey).isValid()) return;
+  if (!settings.hasKey(sessionKey) && !settings.hasKey(playbackKey)) return;
 
-  settings.remove(sessionKey);
-  settings.remove(playbackKey);
+  settings.deleteEntry(sessionKey);
+  settings.deleteEntry(playbackKey);
   settings.sync();
 }
